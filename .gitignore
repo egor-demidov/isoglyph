@@ -1,0 +1,5 @@
+*
+
+!.gitignore
+!*.py
+!experimental_spectrum.csv
