@@ -1,56 +1,113 @@
+import matplotlib.pyplot as plt
 from matchms import Spectrum
+from matchms.filtering import select_by_relative_intensity
+from matchms.filtering import normalize_intensities
+from matchms.similarity.spectrum_similarity_functions import collect_peak_pairs
+from matchms import calculate_scores
 from matchms.similarity import CosineGreedy
+import IsoSpecPy
+from pathlib import Path
 import numpy as np
 
-# tolerance – Peaks will be considered a match when <= tolerance apart. Default is 0.1.
+# Mass tolerance – Peaks will be considered a match when <= tolerance apart.
+TOLERANCE = 0.2
+# Minimum relative intensity (peaks below will be removed from the spectrum)
+MIN_REL_INTENSITY = 0.0001
+# List of formulas of compounds that need to be matched
+COMPOUNDS_TO_MATCH = [
+    'HgI3',
+    'HgCl2'
+]
+# Path to experimental spectrum
+EXPERIMENTAL_SPECTRUM_PATH = Path('experimental_spectrum.csv')
 
-# ---------------------------
-# 1. Experimental mixture spectra (toy example)
-# ---------------------------
-exp1 = Spectrum(mz=np.array([180.063, 181.066, 182.068]),
-                intensities=np.array([700, 250, 50], dtype=np.float64),
-                metadata={"id": "Unknown1"})
 
-exp2 = Spectrum(mz=np.array([195.087, 196.091, 197.093]),
-                intensities=np.array([500, 300, 200], dtype=np.float64),
-                metadata={"id": "Unknown2"})
+def get_theoretical_spectrum(formula: str, prob_to_cover: float = 0.9999):
 
-experimental_spectra = [exp1, exp2]
+    sp = IsoSpecPy.IsoTotalProb(formula=formula, prob_to_cover=prob_to_cover)
 
-# ---------------------------
-# 2. Reference library (known compounds)
-# ---------------------------
-ref1 = Spectrum(mz=np.array([180.063, 181.066, 182.068]),
-                intensities=np.array([710, 240, 50], dtype=np.float64),
-                metadata={"id": "Glucose"})
+    theoretical_masses = np.frombuffer(IsoSpecPy.isoFFI.ffi.buffer(sp.masses), dtype=np.float64)
+    theoretical_probs = np.frombuffer(IsoSpecPy.isoFFI.ffi.buffer(sp.probs), dtype=np.float64)
 
-ref2 = Spectrum(mz=np.array([195.087, 196.091, 197.093]),
-                intensities=np.array([520, 310, 170], dtype=np.float64),
-                metadata={"id": "Fructose"})
+    order = np.argsort(theoretical_masses)
+    theoretical_masses = theoretical_masses[order]
+    theoretical_probs = theoretical_probs[order]
 
-ref3 = Spectrum(mz=np.array([250.120, 251.124, 252.128]),
-                intensities=np.array([800, 150, 50], dtype=np.float64),
-                metadata={"id": "Caffeine"})
+    theoretical_spectrum = Spectrum(theoretical_masses, theoretical_probs, metadata={'id': formula})
+    theoretical_spectrum = normalize_intensities(theoretical_spectrum)
 
-reference_library = [ref1, ref2, ref3]
+    return theoretical_spectrum
 
-# ---------------------------
-# 3. Similarity function
-# ---------------------------
-cosine = CosineGreedy(tolerance=0.01, mz_power=0.0, intensity_power=1.0)
 
-# ---------------------------
-# 4. Compare each experimental spectrum to library
-# ---------------------------
-for exp in experimental_spectra:
-    print(f"\nMatches for {exp.metadata['id']}:")
-    best_score = 0
-    best_match = None
-    for ref in reference_library:
-        result = cosine.pair(exp, ref)
+def get_experimental_spectrum(path: Path, bounds: list = (0.0, float('inf'))):
+
+    experimental_data = np.loadtxt(path, delimiter=',', skiprows=1)
+
+    experimental_idx = np.argwhere(
+        (experimental_data[:, 0] >= bounds[0] - TOLERANCE) & (experimental_data[:, 0] <= bounds[1] + TOLERANCE)).flatten()
+
+    experimental_spectrum = Spectrum(experimental_data[experimental_idx, 0], experimental_data[experimental_idx, 1],
+                                     metadata={'id': 'experimental'})
+
+    experimental_spectrum = select_by_relative_intensity(experimental_spectrum, intensity_from=MIN_REL_INTENSITY, intensity_to=1.0)
+    experimental_spectrum = normalize_intensities(experimental_spectrum)
+
+    return experimental_spectrum
+
+
+def main():
+
+    theoretical_spectra = [
+        get_theoretical_spectrum(formula) for formula in COMPOUNDS_TO_MATCH
+    ]
+
+    lo_bound, hi_bound = float('inf'), 0.0
+    for spectrum in theoretical_spectra:
+        if lo_bound > spectrum.mz[0]:
+            lo_bound = spectrum.mz[0]
+        if hi_bound < spectrum.mz[-1]:
+            hi_bound = spectrum.mz[-1]
+
+    experimental_spectrum = get_experimental_spectrum(
+        EXPERIMENTAL_SPECTRUM_PATH,
+        # bounds=(lo_bound, hi_bound)
+    )
+
+    cosine = CosineGreedy(tolerance=TOLERANCE, mz_power=0.0, intensity_power=1.0)
+
+    for ref in theoretical_spectra:
+        result = cosine.pair(experimental_spectrum, ref)
         score, n_matches = result['score'], result['matches']
-        print(f"  vs {ref.metadata['id']}: score={score:.3f}, matched_peaks={n_matches}")
-        if score > best_score:
-            best_score = score
-            best_match = ref.metadata['id']
-    print(f"  --> Best match: {best_match} (score={best_score:.3f})")
+
+        print(10*'-' + ' ' + ref.get('id') + ' ' + 10*'-')
+
+        print(f'  Cosine score: {score:.03f}')
+        print(f'  Matched peaks: {n_matches} / {len(ref.mz)}')
+
+        if n_matches == len(ref.mz):
+            matching_pairs_scores = collect_peak_pairs(ref.peaks.to_numpy, experimental_spectrum.peaks.to_numpy, tolerance=TOLERANCE)
+            if matching_pairs_scores is None:
+                continue
+            matching_pairs_scores = matching_pairs_scores[np.argsort(matching_pairs_scores[:, 2], kind="mergesort")[::-1], :]
+
+            ref_idx = []
+            exp_idx = []
+            for i in range(matching_pairs_scores.shape[0]):
+                if not matching_pairs_scores[i, 0] in ref_idx and not matching_pairs_scores[i, 1] in exp_idx:
+                    ref_idx.append(matching_pairs_scores[i, 0])
+                    exp_idx.append(matching_pairs_scores[i, 1])
+
+            ref_idx = np.array(ref_idx, dtype=np.int64)
+            exp_idx = np.array(exp_idx, dtype=np.int64)
+
+            print(ref_idx)
+            print(exp_idx)
+
+        # ref.plot_against(experimental_spectrum)
+
+    # plt.xlim((lo_bound, hi_bound))
+
+    # plt.show()
+
+if __name__ == '__main__':
+    main()
