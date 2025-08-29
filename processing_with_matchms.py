@@ -3,6 +3,7 @@ from matchms import Spectrum
 from matchms.filtering import select_by_relative_intensity
 from matchms.filtering import normalize_intensities
 from matchms.similarity.spectrum_similarity_functions import collect_peak_pairs
+from scipy.optimize import minimize
 from matchms import calculate_scores
 from matchms.similarity import CosineGreedy
 import IsoSpecPy
@@ -100,8 +101,18 @@ def main():
             ref_idx = np.array(ref_idx, dtype=np.int64)
             exp_idx = np.array(exp_idx, dtype=np.int64)
 
-            print(ref_idx)
-            print(exp_idx)
+            optfun = lambda x: np.sum((ref.intensities[ref_idx] - x[0] * experimental_spectrum.intensities[exp_idx]) ** 2.0)
+
+            experimental_gain = minimize(optfun, [1.0]).x[0]
+
+            plt.figure()
+            plt.vlines(ref.mz, [0], ref.intensities, colors='blue')
+            plt.vlines(experimental_spectrum.mz[exp_idx], [0], experimental_gain * experimental_spectrum.intensities[exp_idx], colors='red', alpha=0.5)
+            plt.legend(['Theoretical', 'Experimental'])
+            plt.title(ref.get('id'))
+            plt.show()
+
+
 
         # ref.plot_against(experimental_spectrum)
 
