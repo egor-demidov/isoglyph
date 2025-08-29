@@ -3,3 +3,4 @@
 !.gitignore
 !*.py
 !experimental_spectrum.csv
+!README.md

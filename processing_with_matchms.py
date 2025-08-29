@@ -85,40 +85,32 @@ def main():
         print(f'  Cosine score: {score:.03f}')
         print(f'  Matched peaks: {n_matches} / {len(ref.mz)}')
 
-        if n_matches == len(ref.mz):
-            matching_pairs_scores = collect_peak_pairs(ref.peaks.to_numpy, experimental_spectrum.peaks.to_numpy, tolerance=TOLERANCE)
-            if matching_pairs_scores is None:
-                continue
-            matching_pairs_scores = matching_pairs_scores[np.argsort(matching_pairs_scores[:, 2], kind="mergesort")[::-1], :]
+        matching_pairs_scores = collect_peak_pairs(ref.peaks.to_numpy, experimental_spectrum.peaks.to_numpy, tolerance=TOLERANCE)
+        if matching_pairs_scores is None:
+            continue
+        matching_pairs_scores = matching_pairs_scores[np.argsort(matching_pairs_scores[:, 2], kind="mergesort")[::-1], :]
 
-            ref_idx = []
-            exp_idx = []
-            for i in range(matching_pairs_scores.shape[0]):
-                if not matching_pairs_scores[i, 0] in ref_idx and not matching_pairs_scores[i, 1] in exp_idx:
-                    ref_idx.append(matching_pairs_scores[i, 0])
-                    exp_idx.append(matching_pairs_scores[i, 1])
+        ref_idx = []
+        exp_idx = []
+        for i in range(matching_pairs_scores.shape[0]):
+            if not matching_pairs_scores[i, 0] in ref_idx and not matching_pairs_scores[i, 1] in exp_idx:
+                ref_idx.append(matching_pairs_scores[i, 0])
+                exp_idx.append(matching_pairs_scores[i, 1])
 
-            ref_idx = np.array(ref_idx, dtype=np.int64)
-            exp_idx = np.array(exp_idx, dtype=np.int64)
+        ref_idx = np.array(ref_idx, dtype=np.int64)
+        exp_idx = np.array(exp_idx, dtype=np.int64)
 
-            optfun = lambda x: np.sum((ref.intensities[ref_idx] - x[0] * experimental_spectrum.intensities[exp_idx]) ** 2.0)
+        optfun = lambda x: np.sum((ref.intensities[ref_idx] - x[0] * experimental_spectrum.intensities[exp_idx]) ** 2.0)
 
-            experimental_gain = minimize(optfun, [1.0]).x[0]
+        experimental_gain = minimize(optfun, [1.0]).x[0]
 
-            plt.figure()
-            plt.vlines(ref.mz, [0], ref.intensities, colors='blue')
-            plt.vlines(experimental_spectrum.mz[exp_idx], [0], experimental_gain * experimental_spectrum.intensities[exp_idx], colors='red', alpha=0.5)
-            plt.legend(['Theoretical', 'Experimental'])
-            plt.title(ref.get('id'))
-            plt.show()
+        plt.figure()
+        plt.vlines(ref.mz, [0], ref.intensities, colors='blue')
+        plt.vlines(experimental_spectrum.mz[exp_idx], [0], experimental_gain * experimental_spectrum.intensities[exp_idx], colors='red', alpha=0.5)
+        plt.legend(['Theoretical', 'Experimental'])
+        plt.title(ref.get('id'))
+        plt.show()
 
-
-
-        # ref.plot_against(experimental_spectrum)
-
-    # plt.xlim((lo_bound, hi_bound))
-
-    # plt.show()
 
 if __name__ == '__main__':
     main()
