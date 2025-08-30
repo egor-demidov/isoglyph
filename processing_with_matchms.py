@@ -1,4 +1,5 @@
 import matplotlib.pyplot as plt
+import matplotlib.gridspec as gridspec
 from matchms import Spectrum
 from matchms.filtering import select_by_relative_intensity
 from matchms.filtering import normalize_intensities
@@ -140,7 +141,18 @@ def main():
 
         experimental_gain = minimize(optfun, [1.0]).x[0]
 
-        fig, (ax_hi, ax_lo) = plt.subplots(2, 1, figsize=(6, 6), sharex=True)
+        fig = plt.figure(figsize=(8, 6))
+
+        gs = gridspec.GridSpec(2, 2, figure=fig)
+
+        ax_hi = fig.add_subplot(gs[0, 0])
+        ax_lo = fig.add_subplot(gs[1, 0])
+        ax_right = fig.add_subplot(gs[:, 1])
+
+        ax_right.set_aspect('equal')
+        ax_right.plot(ref.intensities[ref_idx], experimental_gain * experimental_spectrum.intensities[exp_idx])
+
+        # fig, (ax_hi, ax_lo) = plt.subplots(2, 1, figsize=(6, 6), sharex=True)
 
         ax_hi.vlines(ref.mz, [0], ref.intensities, colors='blue')
         ax_hi.vlines(experimental_spectrum.mz[exp_idx], [0],
