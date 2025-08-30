@@ -4,7 +4,6 @@ from matchms.filtering import select_by_relative_intensity
 from matchms.filtering import normalize_intensities
 from matchms.similarity.spectrum_similarity_functions import collect_peak_pairs
 from scipy.optimize import minimize
-from matchms import calculate_scores
 from matchms.similarity import CosineGreedy
 import IsoSpecPy
 from pathlib import Path
@@ -23,33 +22,69 @@ COMPOUNDS_TO_MATCH = [
 EXPERIMENTAL_SPECTRUM_PATH = Path('experimental_spectrum.csv')
 
 
-def get_theoretical_spectrum(formula: str, prob_to_cover: float = 0.9999):
+def get_theoretical_spectrum(formula: str, prob_to_cover: float = 0.9999) -> Spectrum | None:
+    """Calculates a theoretical mass spectrum from a chemical formula
 
+    Parameters
+    ----------
+    formula : str
+        Chemical formula of the compound
+    prob_to_cover : float
+        Total cumulative area of the distribution
+
+    Returns
+    -------
+    Spectrum or None
+        Generated spectrum or None if an empty spectrum was generated
+    """
+
+    # Generate the spectrum
     sp = IsoSpecPy.IsoTotalProb(formula=formula, prob_to_cover=prob_to_cover)
 
+    # Convert to numpy arrays from cffi buffers
     theoretical_masses = np.frombuffer(IsoSpecPy.isoFFI.ffi.buffer(sp.masses), dtype=np.float64)
     theoretical_probs = np.frombuffer(IsoSpecPy.isoFFI.ffi.buffer(sp.probs), dtype=np.float64)
 
+    # Sort the spectrum by mass
     order = np.argsort(theoretical_masses)
     theoretical_masses = theoretical_masses[order]
     theoretical_probs = theoretical_probs[order]
 
+    # Create a matchms Spectrum
     theoretical_spectrum = Spectrum(theoretical_masses, theoretical_probs, metadata={'id': formula})
     theoretical_spectrum = normalize_intensities(theoretical_spectrum)
 
     return theoretical_spectrum
 
 
-def get_experimental_spectrum(path: Path, bounds: list = (0.0, float('inf'))):
+def get_experimental_spectrum(path: Path, bounds: list = (0.0, float('inf'))) -> Spectrum | None:
+    """Loads an experimental spectrum from a file
 
+    Parameters
+    ----------
+    path : Path
+        Path to the file to read
+    bounds : list
+        Optionally truncate the spectrum to a given mass range
+
+    Returns
+    -------
+    Spectrum or None
+        Loaded spectrum or None if an empty spectrum was loaded
+    """
+
+    # Read the data from file
     experimental_data = np.loadtxt(path, delimiter=',', skiprows=1)
 
+    # Truncate the data to given mass range
     experimental_idx = np.argwhere(
         (experimental_data[:, 0] >= bounds[0] - TOLERANCE) & (experimental_data[:, 0] <= bounds[1] + TOLERANCE)).flatten()
 
+    # Create a matchms Spectrum
     experimental_spectrum = Spectrum(experimental_data[experimental_idx, 0], experimental_data[experimental_idx, 1],
                                      metadata={'id': 'experimental'})
 
+    # Discard peaks below certain relative intensity and normalize
     experimental_spectrum = select_by_relative_intensity(experimental_spectrum, intensity_from=MIN_REL_INTENSITY, intensity_to=1.0)
     experimental_spectrum = normalize_intensities(experimental_spectrum)
 
@@ -58,6 +93,7 @@ def get_experimental_spectrum(path: Path, bounds: list = (0.0, float('inf'))):
 
 def main():
 
+    # Generate a theoretical spectrum for every compound that needs to be matched
     theoretical_spectra = [
         get_theoretical_spectrum(formula) for formula in COMPOUNDS_TO_MATCH
     ]
@@ -104,11 +140,25 @@ def main():
 
         experimental_gain = minimize(optfun, [1.0]).x[0]
 
-        plt.figure()
-        plt.vlines(ref.mz, [0], ref.intensities, colors='blue')
-        plt.vlines(experimental_spectrum.mz[exp_idx], [0], experimental_gain * experimental_spectrum.intensities[exp_idx], colors='red', alpha=0.5)
-        plt.legend(['Theoretical', 'Experimental'])
-        plt.title(ref.get('id'))
+        fig, (ax_hi, ax_lo) = plt.subplots(2, 1, figsize=(6, 6), sharex=True)
+
+        ax_hi.vlines(ref.mz, [0], ref.intensities, colors='blue')
+        ax_hi.vlines(experimental_spectrum.mz[exp_idx], [0],
+                     experimental_gain * experimental_spectrum.intensities[exp_idx], colors='red', alpha=0.5)
+
+        ax_lo.vlines(ref.mz, [0], ref.intensities, colors='blue')
+        ax_lo.vlines(experimental_spectrum.mz[min(exp_idx):max(exp_idx)], [0],
+                     experimental_gain * experimental_spectrum.intensities[min(exp_idx):max(exp_idx)],
+                     colors='red', alpha=0.5)
+
+        ax_lo.set_xlabel('m/z')
+        ax_lo.set_ylabel('Intensity')
+        ax_hi.set_ylabel('Intensity')
+
+        fig.legend(['Theoretical', 'Experimental'])
+        fig.suptitle(ref.get('id'))
+
+        plt.tight_layout()
         plt.show()
 
 
