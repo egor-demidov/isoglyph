@@ -150,18 +150,35 @@ def main():
         ax_right = fig.add_subplot(gs[:, 1])
 
         ax_right.set_aspect('equal')
-        ax_right.plot(ref.intensities[ref_idx], experimental_gain * experimental_spectrum.intensities[exp_idx])
+
+        # not_in_ref_idx = np.array(list(set(range(ref.intensities.shape[0])) - set(ref_idx)))
+
+        parity_plot_data = np.zeros((ref.intensities.shape[0], 2))
+        parity_plot_data[:, 0] = ref.intensities
+        parity_plot_data[ref_idx, 1] = experimental_gain * experimental_spectrum.intensities[exp_idx]
+
+        parity_plot_order = np.argsort(parity_plot_data[:, 0])
+
+        parity_plot_data[:, :] = parity_plot_data[parity_plot_order, :]
+
+        ax_right.plot([0, 1], [0, 1], '--k')
+        ax_right.plot(parity_plot_data[:, 0], parity_plot_data[:, 1], 'ok')
+        ax_right.set_xlim((-0.05, 1.05))
+        ax_right.set_ylim((-0.05, 1.05))
+        ax_right.set_xlabel('Theoretical intensities')
+        ax_right.set_ylabel('Matched experimental intensities')
 
         # fig, (ax_hi, ax_lo) = plt.subplots(2, 1, figsize=(6, 6), sharex=True)
 
         ax_hi.vlines(ref.mz, [0], ref.intensities, colors='blue')
         ax_hi.vlines(experimental_spectrum.mz[exp_idx], [0],
-                     experimental_gain * experimental_spectrum.intensities[exp_idx], colors='red', alpha=0.5)
+                     experimental_gain * experimental_spectrum.intensities[exp_idx],
+                     colors='red', alpha=0.5, linewidth=3.0)
 
         ax_lo.vlines(ref.mz, [0], ref.intensities, colors='blue')
         ax_lo.vlines(experimental_spectrum.mz[min(exp_idx):max(exp_idx)], [0],
                      experimental_gain * experimental_spectrum.intensities[min(exp_idx):max(exp_idx)],
-                     colors='red', alpha=0.5)
+                     colors='red', alpha=0.5, linewidth=3.0)
 
         ax_lo.set_xlabel('m/z')
         ax_lo.set_ylabel('Intensity')
