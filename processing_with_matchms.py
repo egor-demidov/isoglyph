@@ -12,17 +12,19 @@ import numpy as np
 
 '''
 TODO:
-    Minimum absolute intensity should be a parameter
-    Clarify if tolerance is independent or if it applied to the cluster - conduct tests
-    Bundle the program into an .exe
-    Add charge
+    [ ] Minimum absolute intensity should be a parameter
+    [ ] Clarify if tolerance is independent or if it applied to the cluster - conduct tests
+    [X] Bundle the program into an .exe
+    [ ] Add charge
 '''
 
 
 # Mass tolerance – Peaks will be considered a match when <= tolerance apart.
-TOLERANCE = 0.2
+TOLERANCE = 0.02
 # Minimum relative intensity (peaks below will be removed from the spectrum)
-MIN_REL_INTENSITY = 0.0001
+MIN_REL_INTENSITY = 0.0
+# Shift - the mass by which all masses in the experimental spectrum need to be shifter
+SHIFT = -0.007830799999997648
 # List of formulas of compounds that need to be matched
 COMPOUNDS_TO_MATCH = [
     'HgI3',
@@ -145,6 +147,10 @@ def main():
 
         ref_idx = np.array(ref_idx, dtype=np.int64)
         exp_idx = np.array(exp_idx, dtype=np.int64)
+
+        average_shift = np.mean(experimental_spectrum.mz[exp_idx] - ref.mz[ref_idx])
+
+        print(f'  Average shift: {average_shift}')
 
         optfun = lambda x: np.sum((ref.intensities[ref_idx] - x[0] * experimental_spectrum.intensities[exp_idx]) ** 2.0)
 
