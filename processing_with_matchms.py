@@ -10,6 +10,15 @@ import IsoSpecPy
 from pathlib import Path
 import numpy as np
 
+'''
+TODO:
+    Minimum absolute intensity should be a parameter
+    Clarify if tolerance is independent or if it applied to the cluster - conduct tests
+    Bundle the program into an .exe
+    Add charge
+'''
+
+
 # Mass tolerance – Peaks will be considered a match when <= tolerance apart.
 TOLERANCE = 0.2
 # Minimum relative intensity (peaks below will be removed from the spectrum)
