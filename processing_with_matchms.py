@@ -24,14 +24,14 @@ TOLERANCE = 0.02
 # Minimum relative intensity (peaks below will be removed from the spectrum)
 MIN_REL_INTENSITY = 0.0
 # Shift - the mass by which all masses in the experimental spectrum need to be shifter
-SHIFT = -0.007830799999997648
+SHIFT = 0.0038263428571748853
 # List of formulas of compounds that need to be matched
 COMPOUNDS_TO_MATCH = [
     'HgI3',
     'HgCl2'
 ]
 # Path to experimental spectrum
-EXPERIMENTAL_SPECTRUM_PATH = Path('experimental_spectrum.csv')
+EXPERIMENTAL_SPECTRUM_PATH = Path('NTP2908-6-2 max580 (HgClI2&HgI3) 350.csv')
 
 
 def get_theoretical_spectrum(formula: str, prob_to_cover: float = 0.9999) -> Spectrum | None:

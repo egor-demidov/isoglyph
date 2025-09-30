@@ -30,7 +30,13 @@ ref_idx = []
 exp_idx = []
 for i in range(matching_pairs_scores.shape[0]):
     if not matching_pairs_scores[i, 0] in ref_idx and not matching_pairs_scores[i, 1] in exp_idx:
-        ref_idx.append(matching_pairs_scores[i, 0])
-        exp_idx.append(matching_pairs_scores[i, 1])
+        ref_idx.append(int(matching_pairs_scores[i, 0]))
+        exp_idx.append(int(matching_pairs_scores[i, 1]))
 
 print(ref_idx, exp_idx)
+
+a_vec = theoretical_spectrum.intensities[ref_idx]
+b_vec = experimental_spectrum.intensities[exp_idx]
+cosine_score = np.dot(a_vec, b_vec) / np.linalg.norm(a_vec) / np.linalg.norm(b_vec)
+
+print(cosine_score)
