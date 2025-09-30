@@ -13,7 +13,7 @@ import numpy as np
 '''
 TODO:
     [ ] Minimum absolute intensity should be a parameter
-    [ ] Clarify if tolerance is independent or if it applied to the cluster - conduct tests
+    [X] Clarify if tolerance is independent or if it applied to the cluster - conduct tests
     [X] Bundle the program into an .exe
     [ ] Add charge
 '''
@@ -93,7 +93,7 @@ def get_experimental_spectrum(path: Path, bounds: list = (0.0, float('inf'))) ->
         (experimental_data[:, 0] >= bounds[0] - TOLERANCE) & (experimental_data[:, 0] <= bounds[1] + TOLERANCE)).flatten()
 
     # Create a matchms Spectrum
-    experimental_spectrum = Spectrum(experimental_data[experimental_idx, 0], experimental_data[experimental_idx, 1],
+    experimental_spectrum = Spectrum(experimental_data[experimental_idx, 0] + SHIFT, experimental_data[experimental_idx, 1],
                                      metadata={'id': 'experimental'})
 
     # Discard peaks below certain relative intensity and normalize
