@@ -17,7 +17,9 @@ MIN_REL_INTENSITY = 0.0
 # List of formulas of compounds that need to be matched
 SKELETON_ELEMENT = 'Hg'
 # Path to experimental spectrum
-EXPERIMENTAL_SPECTRUM_PATH = Path('NTP2908-6-2 max580 (HgClI2&HgI3) 350.csv')
+EXPERIMENTAL_SPECTRUM_PATH = Path('test_spectra/NTP2908-6-2 max580 (HgClI2&HgI3) 350.csv')
+# Cosine score threshold
+SCORE_THRESHOLD = 0.10
 
 
 def get_theoretical_spectrum(formula: str, prob_to_cover: float = 0.9999) -> Spectrum | None:
@@ -49,8 +51,8 @@ def get_theoretical_spectrum(formula: str, prob_to_cover: float = 0.9999) -> Spe
     theoretical_probs = theoretical_probs[order]
 
     # Create a matchms Spectrum
-    theoretical_spectrum = Spectrum(theoretical_masses, theoretical_probs, metadata={'id': formula})
-    # theoretical_spectrum = normalize_intensities(theoretical_spectrum)
+    theoretical_spectrum = Spectrum(theoretical_masses, theoretical_probs, metadata={'id': formula, 'precursor_mz': 0.0})
+    theoretical_spectrum = normalize_intensities(theoretical_spectrum)
 
     return theoretical_spectrum
 
@@ -76,7 +78,7 @@ def get_experimental_spectrum(path: Path) -> Spectrum | None:
 
     # Create a matchms Spectrum
     experimental_spectrum = Spectrum(experimental_data[:, 0], experimental_data[:, 1],
-                                     metadata={'id': 'experimental'})
+                                     metadata={'id': 'experimental', 'precursor_mz': 0.0})
 
     # Discard peaks below certain relative intensity and normalize
     experimental_spectrum = select_by_relative_intensity(experimental_spectrum, intensity_from=MIN_REL_INTENSITY, intensity_to=1.0)
@@ -99,19 +101,100 @@ def main():
 
     cosine = CosineGreedy(tolerance=TOLERANCE, mz_power=0.0, intensity_power=1.0)
 
+    matched_spectra_counter = 0
+
     for i, shift in zip(range(len(shifts)), shifts):
-        shifted_reference_spectrum = Spectrum(reference_spectrum.mz.copy() + shift, reference_spectrum.intensities.copy())
+        shifted_reference_spectrum = Spectrum(reference_spectrum.mz.copy() + shift, reference_spectrum.intensities.copy(), metadata=reference_spectrum.metadata)
         result = cosine.pair(experimental_spectrum, shifted_reference_spectrum)
         score, n_matches = result['score'], result['matches']
+
         if n_matches == len(reference_spectrum.mz):
+
             match_counts[i] = n_matches
             scores[i] = score
 
-    for match_count in match_counts:
-        if match_count > 0:
-            print(match_count, len(reference_spectrum.mz))
+            # Create a plot (in case the score is passing)
+            if score >= SCORE_THRESHOLD:
+
+                matched_spectra_counter += 1
+                matching_pairs_scores = collect_peak_pairs(shifted_reference_spectrum.peaks.to_numpy, experimental_spectrum.peaks.to_numpy,
+                                                           tolerance=TOLERANCE)
+                if matching_pairs_scores is None:
+                    continue
+                matching_pairs_scores = matching_pairs_scores[
+                    np.argsort(matching_pairs_scores[:, 2], kind="mergesort")[::-1], :]
+
+                ref_idx = []
+                exp_idx = []
+                for i in range(matching_pairs_scores.shape[0]):
+                    if not matching_pairs_scores[i, 0] in ref_idx and not matching_pairs_scores[i, 1] in exp_idx:
+                        ref_idx.append(matching_pairs_scores[i, 0])
+                        exp_idx.append(matching_pairs_scores[i, 1])
+
+                ref_idx = np.array(ref_idx, dtype=np.int64)
+                exp_idx = np.array(exp_idx, dtype=np.int64)
+
+                optfun = lambda x: np.sum(
+                    (shifted_reference_spectrum.intensities[ref_idx] - x[0] * experimental_spectrum.intensities[exp_idx]) ** 2.0)
+
+                experimental_gain = minimize(optfun, [1.0]).x[0]
+
+                fig = plt.figure(figsize=(8, 6))
+
+                gs = gridspec.GridSpec(2, 2, figure=fig)
+
+                ax_hi = fig.add_subplot(gs[0, 0])
+                ax_lo = fig.add_subplot(gs[1, 0])
+                ax_right = fig.add_subplot(gs[:, 1])
+
+                ax_right.set_aspect('equal')
+
+                # not_in_ref_idx = np.array(list(set(range(ref.intensities.shape[0])) - set(ref_idx)))
+
+                parity_plot_data = np.zeros((shifted_reference_spectrum.intensities.shape[0], 2))
+                parity_plot_data[:, 0] = shifted_reference_spectrum.intensities
+                parity_plot_data[ref_idx, 1] = experimental_gain * experimental_spectrum.intensities[exp_idx]
+
+                parity_plot_order = np.argsort(parity_plot_data[:, 0])
+
+                parity_plot_data[:, :] = parity_plot_data[parity_plot_order, :]
+
+                ax_right.plot([0, 1], [0, 1], '--k')
+                ax_right.plot(parity_plot_data[:, 0], parity_plot_data[:, 1], 'ok')
+                ax_right.set_xlim((-0.05, 1.05))
+                ax_right.set_ylim((-0.05, 1.05))
+                ax_right.set_xlabel('Theoretical intensities')
+                ax_right.set_ylabel('Matched experimental intensities')
+
+                # fig, (ax_hi, ax_lo) = plt.subplots(2, 1, figsize=(6, 6), sharex=True)
+
+                ax_hi.vlines(shifted_reference_spectrum.mz, [0], shifted_reference_spectrum.intensities, colors='blue')
+                ax_hi.vlines(experimental_spectrum.mz[exp_idx], [0],
+                             experimental_gain * experimental_spectrum.intensities[exp_idx],
+                             colors='red', alpha=0.5, linewidth=3.0)
+
+                ax_lo.vlines(shifted_reference_spectrum.mz, [0], shifted_reference_spectrum.intensities, colors='blue')
+                ax_lo.vlines(experimental_spectrum.mz[min(exp_idx):max(exp_idx)], [0],
+                             experimental_gain * experimental_spectrum.intensities[min(exp_idx):max(exp_idx)],
+                             colors='red', alpha=0.5, linewidth=3.0)
+
+                ax_lo.set_xlabel('m/z')
+                ax_lo.set_ylabel('Intensity')
+                ax_hi.set_ylabel('Intensity')
+
+                fig.legend(['Theoretical', 'Experimental'])
+                fig.suptitle(shifted_reference_spectrum.get('id'))
+
+                plt.tight_layout()
+                plt.savefig(f'matched_spectra_details/spec_{matched_spectra_counter:04d}.png')
+                plt.close()
+
+
+    passing_scores = scores >= SCORE_THRESHOLD
 
     plt.plot(shifts, scores)
+    plt.plot(shifts[passing_scores], scores[passing_scores], 'or')
+    plt.savefig('matched_spectra_locations.png', dpi=300)
     plt.show()
 
     # print(np.sum(reference_spectrum.intensities))
