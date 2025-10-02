@@ -2,6 +2,7 @@
 
 !.gitignore
 !*.py
+!*.ui
 !experimental_spectrum.csv
 !README.md
 !requirements.txt
