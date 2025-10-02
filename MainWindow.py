@@ -12,7 +12,7 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
         MainWindow.setObjectName("MainWindow")
-        MainWindow.resize(1057, 600)
+        MainWindow.resize(1388, 600)
         self.centralwidget = QtWidgets.QWidget(parent=MainWindow)
         self.centralwidget.setObjectName("centralwidget")
         self.verticalLayout = QtWidgets.QVBoxLayout(self.centralwidget)
@@ -81,7 +81,7 @@ class Ui_MainWindow(object):
         self.verticalLayout.addWidget(self.splitter)
         MainWindow.setCentralWidget(self.centralwidget)
         self.menubar = QtWidgets.QMenuBar(parent=MainWindow)
-        self.menubar.setGeometry(QtCore.QRect(0, 0, 1057, 21))
+        self.menubar.setGeometry(QtCore.QRect(0, 0, 1388, 21))
         self.menubar.setObjectName("menubar")
         MainWindow.setMenuBar(self.menubar)
         self.statusbar = QtWidgets.QStatusBar(parent=MainWindow)
@@ -93,11 +93,11 @@ class Ui_MainWindow(object):
 
     def retranslateUi(self, MainWindow):
         _translate = QtCore.QCoreApplication.translate
-        MainWindow.setWindowTitle(_translate("MainWindow", "MainWindow"))
+        MainWindow.setWindowTitle(_translate("MainWindow", "Mass spectrum processing"))
         self.label.setText(_translate("MainWindow", "Path to spectrum"))
         self.inputPath.setText(_translate("MainWindow", "experimental_spectrum.csv"))
-        self.label_2.setText(_translate("MainWindow", "Compounds to match"))
-        self.inputCompounds.setText(_translate("MainWindow", "HgI3,HgClI2"))
+        self.label_2.setText(_translate("MainWindow", "Compound to match"))
+        self.inputCompounds.setText(_translate("MainWindow", "HgI3"))
         self.label_3.setText(_translate("MainWindow", "Min. rel. intensity"))
         self.label_4.setText(_translate("MainWindow", "Tolerance, amu"))
         self.label_5.setText(_translate("MainWindow", "Search window, amu"))
