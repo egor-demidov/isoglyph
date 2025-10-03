@@ -2,7 +2,7 @@ import sys
 import matplotlib
 matplotlib.use('qtagg')
 
-from PyQt6 import QtWidgets, uic
+from PyQt5 import QtWidgets, uic
 
 from MainWindow import Ui_MainWindow
 
@@ -16,7 +16,7 @@ from matchms.similarity import CosineGreedy
 import numpy as np
 
 
-from gui_processing_logic import get_experimental_spectrum, get_theoretical_spectrum
+from gui_processing_logic import get_experimental_spectrum, get_theoretical_spectrum, shift_spectrum
 
 
 
@@ -93,7 +93,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         # Load the experimental spectrum
         try:
-            experimental_spectrum = get_experimental_spectrum(self.inputPath.text())
+            experimental_spectrum = get_experimental_spectrum(self.inputPath.text(), min_rel_intensity)
         except FileNotFoundError:
             self.textOutput.append('ERROR loading experimental spectrum (file not found). Aborting...')
             return
@@ -103,15 +103,34 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         similarity_object = CosineGreedy(tolerance=tolerance, mz_power=0.0, intensity_power=1.0)
 
-        result = similarity_object.pair(experimental_spectrum, theoretical_spectrum)
-        score, n_matches = result['score'], result['matches']
+        self.textOutput.append(f'Attempting theoretical spectrum shifts from {-search_window/2.0} to {search_window/2.0} in increments of {tolerance} to find the best fit...')
+
+        shifts = np.arange(-search_window / 2.0, search_window / 2.0 + tolerance, tolerance)
+        cosine_scores = np.zeros(shifts.shape)
+        match_counts = np.zeros(shifts.shape, dtype=np.int64)
+
+        for i, shift in zip(range(len(shifts)), shifts):
+
+            shifted_theoretical_spectrum = shift_spectrum(theoretical_spectrum, shift)
+            result = similarity_object.pair(experimental_spectrum, shifted_theoretical_spectrum)
+            score, n_matches = result['score'], result['matches']
+
+            cosine_scores[i] = score
+            match_counts[i] = n_matches
+
+        weighted_scores = cosine_scores * (np.asarray(match_counts, dtype=np.float64) / float(len(theoretical_spectrum.mz))) ** 3.0
+
+        best_match_index = np.argmax(weighted_scores)
+        shifted_theoretical_spectrum = shift_spectrum(theoretical_spectrum, shifts[best_match_index])
 
         self.textOutput.append(10 * '-' + ' ' + theoretical_spectrum.get('id') + ' ' + 10 * '-')
 
-        self.textOutput.append(f'  Cosine score: {score:.03f}')
-        self.textOutput.append(f'  Matched peaks: {n_matches} / {len(theoretical_spectrum.mz)}')
+        self.textOutput.append(f'  Cosine score [c]: {cosine_scores[best_match_index]:.03f}')
+        self.textOutput.append(f'  Matched peaks [n / N]: {match_counts[best_match_index]} / {len(theoretical_spectrum.mz)}')
+        self.textOutput.append(f'  Weighted score [c * (n / N)^3]: {weighted_scores[best_match_index]:.03f}')
+        self.textOutput.append(f'  Shift applied to theoretical spectrum: {shifts[best_match_index]:.03f} amu')
 
-        matching_pairs_scores = collect_peak_pairs(theoretical_spectrum.peaks.to_numpy, experimental_spectrum.peaks.to_numpy,
+        matching_pairs_scores = collect_peak_pairs(shifted_theoretical_spectrum.peaks.to_numpy, experimental_spectrum.peaks.to_numpy,
                                                    tolerance=tolerance)
         if matching_pairs_scores is None:
             return
@@ -128,12 +147,12 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         ref_idx = np.array(ref_idx, dtype=np.int64)
         exp_idx = np.array(exp_idx, dtype=np.int64)
 
-        optfun = lambda x: np.sum((theoretical_spectrum.intensities[ref_idx] - x[0] * experimental_spectrum.intensities[exp_idx]) ** 2.0)
+        optfun = lambda x: np.sum((shifted_theoretical_spectrum.intensities[ref_idx] - x[0] * experimental_spectrum.intensities[exp_idx]) ** 2.0)
 
         experimental_gain = minimize(optfun, [1.0]).x[0]
 
-        parity_plot_data = np.zeros((theoretical_spectrum.intensities.shape[0], 2))
-        parity_plot_data[:, 0] = theoretical_spectrum.intensities
+        parity_plot_data = np.zeros((shifted_theoretical_spectrum.intensities.shape[0], 2))
+        parity_plot_data[:, 0] = shifted_theoretical_spectrum.intensities
         parity_plot_data[ref_idx, 1] = experimental_gain * experimental_spectrum.intensities[exp_idx]
 
         parity_plot_order = np.argsort(parity_plot_data[:, 0])
@@ -143,12 +162,12 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.plot_canvas.ax_right.plot([0, 1], [0, 1], '--k')
         self.plot_canvas.ax_right.plot(parity_plot_data[:, 0], parity_plot_data[:, 1], 'ok')
 
-        self.plot_canvas.ax_hi.vlines(theoretical_spectrum.mz, [0], theoretical_spectrum.intensities, colors='blue')
+        self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
         self.plot_canvas.ax_hi.vlines(experimental_spectrum.mz[exp_idx], [0],
                      experimental_gain * experimental_spectrum.intensities[exp_idx],
                      colors='red', alpha=0.5, linewidth=3.0)
 
-        self.plot_canvas.ax_lo.vlines(theoretical_spectrum.mz, [0], theoretical_spectrum.intensities, colors='blue')
+        self.plot_canvas.ax_lo.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
         self.plot_canvas.ax_lo.vlines(experimental_spectrum.mz[min(exp_idx):max(exp_idx)], [0],
                      experimental_gain * experimental_spectrum.intensities[min(exp_idx):max(exp_idx)],
                      colors='red', alpha=0.5, linewidth=3.0)

@@ -71,3 +71,9 @@ def get_experimental_spectrum(path: Path, min_rel_intensity: float = 0.0) -> Spe
     experimental_spectrum = select_by_relative_intensity(experimental_spectrum, intensity_from=min_rel_intensity, intensity_to=1.0)
 
     return experimental_spectrum
+
+
+def shift_spectrum(in_spectrum: Spectrum, shift: float) -> Spectrum:
+    out_spectrum = Spectrum(in_spectrum.mz.copy() + shift, in_spectrum.intensities.copy(), metadata=in_spectrum.metadata.copy())
+    return out_spectrum
+
