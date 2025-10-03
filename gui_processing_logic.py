@@ -7,7 +7,7 @@ import numpy as np
 
 
 
-def get_theoretical_spectrum(formula: str, prob_to_cover: float = 0.9999) -> Spectrum | None:
+def get_theoretical_spectrum(formula: str, prob_to_cover: float = 0.9999) -> Spectrum:
     """Calculates a theoretical mass spectrum from a chemical formula
 
     Parameters
@@ -43,7 +43,7 @@ def get_theoretical_spectrum(formula: str, prob_to_cover: float = 0.9999) -> Spe
 
 
 
-def get_experimental_spectrum(path: Path, min_rel_intensity: float = 0.0) -> Spectrum | None:
+def get_experimental_spectrum(path: Path, min_rel_intensity: float = 0.0) -> Spectrum:
     """Loads an experimental spectrum from a file
 
     Parameters
