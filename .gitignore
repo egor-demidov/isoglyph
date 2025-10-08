@@ -3,7 +3,7 @@
 !.gitignore
 !*.py
 !*.ui
-!experimental_spectrum.csv
+!experimental_spectrum.tsv
 !README.md
 !requirements.txt
 !test_spectra/

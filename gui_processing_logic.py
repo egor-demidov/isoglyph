@@ -60,7 +60,7 @@ def get_experimental_spectrum(path: Path, min_rel_intensity: float = 0.0) -> Spe
     """
 
     # Read the data from file
-    experimental_data = np.loadtxt(path, delimiter=',', skiprows=1)
+    experimental_data = np.loadtxt(path, delimiter='\t', skiprows=0)
 
 
     # Create a matchms Spectrum

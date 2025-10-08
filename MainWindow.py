@@ -95,7 +95,7 @@ class Ui_MainWindow(object):
         _translate = QtCore.QCoreApplication.translate
         MainWindow.setWindowTitle(_translate("MainWindow", "Mass spectrum processing"))
         self.label.setText(_translate("MainWindow", "Path to spectrum"))
-        self.inputPath.setText(_translate("MainWindow", "experimental_spectrum.csv"))
+        self.inputPath.setText(_translate("MainWindow", "experimental_spectrum.tsv"))
         self.label_2.setText(_translate("MainWindow", "Compound to match"))
         self.inputCompounds.setText(_translate("MainWindow", "HgI3"))
         self.label_3.setText(_translate("MainWindow", "Min. rel. intensity"))

@@ -15,10 +15,17 @@ from scipy.optimize import minimize
 from matchms.similarity import CosineGreedy
 import numpy as np
 
+PYI = True
+if PYI:
+    import pyi_splash
+
 
 from gui_processing_logic import get_experimental_spectrum, get_theoretical_spectrum, shift_spectrum
 
+# Command to package app:
+# pyinstaller --onefile --noconsole --exclude PyQt6 --splash .\splash.png .\gui_app.py
 
+VERSION_STRING = '1.1'
 
 class MplCanvas(FigureCanvasQTAgg):
 
@@ -32,6 +39,19 @@ class MplCanvas(FigureCanvasQTAgg):
 
         self.ax_right.set_aspect('equal')
 
+        self.fig.legend(['Experimental', 'Theoretical'])
+
+        # self.axes = fig.add_subplot(111)
+        super().__init__(self.fig)
+
+        self.reset()
+
+    def reset(self):
+
+        self.ax_hi.clear()
+        self.ax_lo.clear()
+        self.ax_right.clear()
+
         self.ax_right.set_xlim((-0.05, 1.05))
         self.ax_right.set_ylim((-0.05, 1.05))
         self.ax_right.set_xlabel('Theoretical intensities')
@@ -41,11 +61,7 @@ class MplCanvas(FigureCanvasQTAgg):
         self.ax_lo.set_ylabel('Intensity')
         self.ax_hi.set_ylabel('Intensity')
 
-        self.fig.legend(['Theoretical', 'Experimental'])
         self.fig.tight_layout()
-
-        # self.axes = fig.add_subplot(111)
-        super().__init__(self.fig)
 
 
 
@@ -55,6 +71,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
     def __init__(self, *args, obj=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.setupUi(self)
+
+        self.window().setWindowTitle(self.window().windowTitle().title() + ' v' + VERSION_STRING)
 
         self.plot_canvas = MplCanvas(self.plotWidget)
         # self.plot_canvas.axes.plot([0, 1, 2, 3, 4], [10, 1, 20, 3, 40])
@@ -67,9 +85,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
     def handle_search(self):
 
-        self.plot_canvas.ax_hi.clear()
-        self.plot_canvas.ax_lo.clear()
-        self.plot_canvas.ax_right.clear()
+        self.plot_canvas.reset()
 
         self.plot_canvas.draw()
 
@@ -162,21 +178,24 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.plot_canvas.ax_right.plot([0, 1], [0, 1], '--k')
         self.plot_canvas.ax_right.plot(parity_plot_data[:, 0], parity_plot_data[:, 1], 'ok')
 
-        self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
         self.plot_canvas.ax_hi.vlines(experimental_spectrum.mz[exp_idx], [0],
                      experimental_gain * experimental_spectrum.intensities[exp_idx],
                      colors='red', alpha=0.5, linewidth=3.0)
+        self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
 
-        self.plot_canvas.ax_lo.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
         self.plot_canvas.ax_lo.vlines(experimental_spectrum.mz[min(exp_idx):max(exp_idx)], [0],
                      experimental_gain * experimental_spectrum.intensities[min(exp_idx):max(exp_idx)],
                      colors='red', alpha=0.5, linewidth=3.0)
+        self.plot_canvas.ax_lo.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
 
         self.plot_canvas.figure.legend(['Theoretical', 'Experimental'])
 
         self.plot_canvas.draw()
 
 if __name__ == "__main__":
+    if PYI:
+        pyi_splash.close()
+
     app = QtWidgets.QApplication(sys.argv)
 
     window = MainWindow()
