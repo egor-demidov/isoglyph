@@ -3,6 +3,8 @@
 !.gitignore
 !*.py
 !*.ui
+!*.png
+!*.afdesign
 !experimental_spectrum.tsv
 !README.md
 !requirements.txt
