@@ -15,7 +15,7 @@ from scipy.optimize import minimize
 from matchms.similarity import CosineGreedy
 import numpy as np
 
-PYI = True
+PYI = False
 if PYI:
     import pyi_splash
 
