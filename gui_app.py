@@ -1,8 +1,10 @@
 import sys
 import matplotlib
+
 matplotlib.use('qtagg')
 
-from PyQt5 import QtWidgets, uic
+from PyQt6 import QtWidgets, uic
+from PyQt6.QtCore import QSettings
 
 from MainWindow import Ui_MainWindow
 
@@ -15,7 +17,7 @@ from scipy.optimize import minimize
 from matchms.similarity import CosineGreedy
 import numpy as np
 
-PYI = False
+PYI = True
 if PYI:
     import pyi_splash
 
@@ -25,7 +27,7 @@ from gui_processing_logic import get_experimental_spectrum, get_theoretical_spec
 # Command to package app:
 # pyinstaller --onefile --noconsole --exclude PyQt6 --splash .\splash.png .\gui_app.py
 
-VERSION_STRING = '1.1'
+VERSION_STRING = '1.2'
 
 class MplCanvas(FigureCanvasQTAgg):
 
@@ -82,6 +84,53 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         # self.plotWidget.setLayout(layout)
 
         self.buttonRun.clicked.connect(self.handle_search)
+        self.inputLinear.toggled.connect(self.update_ax_lo_scale)
+
+        # Component: (id, getter, setter)
+        self.inputMap = {
+            self.inputCharge: ('inputCharge', self.inputCharge.value, self.inputCharge.setValue),
+            self.inputCompounds: ('inputCompounds', self.inputCompounds.text, self.inputCompounds.setText),
+            self.inputMinIntensityExperimental: ('inputMinIntensityExperimental', self.inputMinIntensityExperimental.text, self.inputMinIntensityExperimental.setText),
+            self.inputMinIntensityTheoretical: ('inputMinIntensityTheoretical', self.inputMinIntensityTheoretical.text, self.inputMinIntensityTheoretical.setText),
+            self.inputPath: ('inputPath', self.inputPath.text, self.inputPath.setText),
+            self.inputPeakSeparation: ('inputPeakSeparation', self.inputPeakSeparation.text, self.inputPeakSeparation.setText),
+            self.inputTolerance: ('inputTolerance', self.inputTolerance.text, self.inputTolerance.setText),
+            self.inputWindow: ('inputWindow', self.inputWindow.text, self.inputWindow.setText),
+            self.inputLinear: ('inputLinear', self.getScaleSelection, self.setScaleSelection)
+        }
+
+        # Initialize settings
+        self.settings = QSettings("edemidov.com", "Mass Spec Processing")
+        #self.settings.clear()
+        self.load_defaults()
+
+    def load_defaults(self):
+        for k in self.inputMap:
+            id, g, s = self.inputMap[k]
+            if self.settings.contains(id):
+                s(self.settings.value(id))
+
+    def save_defaults(self):
+        for k in self.inputMap:
+            id, g, s = self.inputMap[k]
+            self.settings.setValue(id, g())
+
+    def getScaleSelection(self) -> bool:
+        return self.inputLinear.isChecked()
+
+    def setScaleSelection(self, state):
+        if state == 'true':
+            self.inputLinear.setChecked(True)
+        else:
+            self.inputLog.setChecked(True)
+
+    def update_ax_lo_scale(self):
+        if self.inputLinear.isChecked():
+            self.plot_canvas.ax_lo.set_yscale('linear')
+        else:
+            self.plot_canvas.ax_lo.set_yscale('log')
+
+        self.plot_canvas.draw()
 
     def handle_search(self):
 
@@ -91,8 +140,11 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         try:
             tolerance = float(self.inputTolerance.text())
-            min_rel_intensity = float(self.inputMinIntensity.text())
+            min_rel_intensity_theoretical = float(self.inputMinIntensityTheoretical.text())
+            min_abs_intensity_experimental = float(self.inputMinIntensityExperimental.text())
+            peak_separation = float(self.inputPeakSeparation.text())
             search_window = float(self.inputWindow.text())
+            charge = float(self.inputCharge.text())
         except ValueError:
             self.textOutput.append('ERROR parsing numeric parameters. Aborting...')
             return
@@ -102,20 +154,23 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         # Generate a theoretical spectrum for every compound that needs to be matched
         try:
-            theoretical_spectrum = get_theoretical_spectrum(compound_to_match)
+            theoretical_spectrum = get_theoretical_spectrum(compound_to_match, min_rel_intensity=min_rel_intensity_theoretical, min_peak_separation=peak_separation, charge=charge)
         except ValueError:
             self.textOutput.append('ERROR parsing chemical formulas. Aborting...')
             return
 
         # Load the experimental spectrum
         try:
-            experimental_spectrum = get_experimental_spectrum(self.inputPath.text(), min_rel_intensity)
+            experimental_spectrum = get_experimental_spectrum(experimental_spectrum_path, min_abs_intensity=min_abs_intensity_experimental)
         except FileNotFoundError:
             self.textOutput.append('ERROR loading experimental spectrum (file not found). Aborting...')
             return
         except ValueError:
             self.textOutput.append('ERROR loading experimental spectrum (parsing numeric values). Aborting...')
             return
+
+        # Validation of user inputs passed, save...
+        self.save_defaults()
 
         similarity_object = CosineGreedy(tolerance=tolerance, mz_power=0.0, intensity_power=1.0)
 
@@ -175,7 +230,14 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         parity_plot_data[:, :] = parity_plot_data[parity_plot_order, :]
 
-        self.plot_canvas.ax_right.plot([0, 1], [0, 1], '--k')
+        max_value = np.max(parity_plot_data.flatten())
+        if max_value < 1.0:
+            max_value = 1.0
+
+        self.plot_canvas.ax_right.set_xlim((-0.05, max_value + 0.05))
+        self.plot_canvas.ax_right.set_ylim((-0.05, max_value + 0.05))
+
+        self.plot_canvas.ax_right.plot([0, max_value], [0, max_value], '--k')
         self.plot_canvas.ax_right.plot(parity_plot_data[:, 0], parity_plot_data[:, 1], 'ok')
 
         self.plot_canvas.ax_hi.vlines(experimental_spectrum.mz[exp_idx], [0],
@@ -188,7 +250,9 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
                      colors='red', alpha=0.5, linewidth=3.0)
         self.plot_canvas.ax_lo.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
 
-        self.plot_canvas.figure.legend(['Theoretical', 'Experimental'])
+        self.update_ax_lo_scale()
+
+        self.plot_canvas.figure.legend(['Experimental', 'Theoretical'])
 
         self.plot_canvas.draw()
 

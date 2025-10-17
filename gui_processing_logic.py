@@ -1,5 +1,5 @@
 from matchms import Spectrum
-from matchms.filtering import select_by_relative_intensity
+from matchms.filtering import select_by_relative_intensity, select_by_intensity
 from matchms.filtering import normalize_intensities
 import IsoSpecPy
 from pathlib import Path
@@ -7,13 +7,19 @@ import numpy as np
 
 
 
-def get_theoretical_spectrum(formula: str, prob_to_cover: float = 0.9999) -> Spectrum:
+def get_theoretical_spectrum(formula: str, charge: float = 1.0, min_rel_intensity: float = 0.0, min_peak_separation: float = 0.0, prob_to_cover: float = 0.9999) -> Spectrum | None:
     """Calculates a theoretical mass spectrum from a chemical formula
 
     Parameters
     ----------
     formula : str
-        Chemical formula of the compound
+        Chemical formula of the compound\
+    charge : float
+        Charge of the molecule, all masses get scaled by the factor of 1/charge
+    min_rel_intensity : float
+        Intensity relative to the highest peak peaks below which are discarded
+    min_peak_separation : float
+        Mass separation beyond which peaks are merged
     prob_to_cover : float
         Total cumulative area of the distribution
 
@@ -27,7 +33,7 @@ def get_theoretical_spectrum(formula: str, prob_to_cover: float = 0.9999) -> Spe
     sp = IsoSpecPy.IsoTotalProb(formula=formula, prob_to_cover=prob_to_cover)
 
     # Convert to numpy arrays from cffi buffers
-    theoretical_masses = np.frombuffer(IsoSpecPy.isoFFI.ffi.buffer(sp.masses), dtype=np.float64)
+    theoretical_masses = np.frombuffer(IsoSpecPy.isoFFI.ffi.buffer(sp.masses), dtype=np.float64) / charge
     theoretical_probs = np.frombuffer(IsoSpecPy.isoFFI.ffi.buffer(sp.probs), dtype=np.float64)
 
     # Sort the spectrum by mass
@@ -35,23 +41,38 @@ def get_theoretical_spectrum(formula: str, prob_to_cover: float = 0.9999) -> Spe
     theoretical_masses = theoretical_masses[order]
     theoretical_probs = theoretical_probs[order]
 
+    merged_masses = [theoretical_masses[0]]
+    merged_probs = [theoretical_probs[0]]
+
+    for i in range(1, len(theoretical_masses)):
+        dm = theoretical_masses[i] - merged_masses[-1]
+
+        if dm < min_peak_separation:
+            merged_masses[-1] = (merged_masses[-1] + theoretical_masses[i]) / 2.0
+            merged_probs[-1] += theoretical_probs[i]
+        else:
+            merged_masses.append(theoretical_masses[i])
+            merged_probs.append(theoretical_probs[i])
+
     # Create a matchms Spectrum
-    theoretical_spectrum = Spectrum(theoretical_masses, theoretical_probs, metadata={'id': formula})
+    theoretical_spectrum = Spectrum(np.array(merged_masses), np.array(merged_probs), metadata={'id': formula})
+    theoretical_spectrum = select_by_relative_intensity(theoretical_spectrum, intensity_from=min_rel_intensity,
+                                                         intensity_to=1.0)
     theoretical_spectrum = normalize_intensities(theoretical_spectrum)
 
     return theoretical_spectrum
 
 
 
-def get_experimental_spectrum(path: Path, min_rel_intensity: float = 0.0) -> Spectrum:
+def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0) -> Spectrum | None:
     """Loads an experimental spectrum from a file
 
     Parameters
     ----------
     path : Path
         Path to the file to read
-    min_rel_intensity : float
-        Minimum relative intensity beyond which peaks are truncated
+    min_abs_intensity : float
+        Minimum absolute intensity below which peaks are discarded
 
     Returns
     -------
@@ -68,7 +89,7 @@ def get_experimental_spectrum(path: Path, min_rel_intensity: float = 0.0) -> Spe
                                      metadata={'id': 'experimental'})
 
     # Discard peaks below certain relative intensity and normalize
-    experimental_spectrum = select_by_relative_intensity(experimental_spectrum, intensity_from=min_rel_intensity, intensity_to=1.0)
+    experimental_spectrum = select_by_intensity(experimental_spectrum, intensity_from=min_abs_intensity, intensity_to=float('inf'))
 
     return experimental_spectrum
 
