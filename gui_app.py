@@ -12,8 +12,7 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from matplotlib.gridspec import GridSpec
 from pathlib import Path
-from matchms.similarity.spectrum_similarity_functions import collect_peak_pairs
-from scipy.optimize import minimize
+from matchms.similarity.spectrum_similarity_functions import collect_peak_pairs, score_best_matches
 from matchms.similarity import CosineGreedy
 import numpy as np
 from datetime import datetime
@@ -26,7 +25,7 @@ if PYI:
 from gui_processing_logic import get_experimental_spectrum, get_theoretical_spectrum, shift_spectrum
 
 # Command to package app:
-# pyinstaller --onefile --noconsole --exclude PyQt6 --splash .\splash.png .\gui_app.py
+# pyinstaller --onefile --noconsole --exclude PyQt5 --splash .\splash.png .\gui_app.py
 
 VERSION_STRING = '1.2'
 
@@ -175,22 +174,52 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         # Validation of user inputs passed, save...
         self.save_defaults()
 
-        similarity_object = CosineGreedy(tolerance=tolerance, mz_power=0.0, intensity_power=1.0)
-
         shifts = np.arange(-search_window / 2.0, search_window / 2.0 + tolerance, tolerance)
         cosine_scores = np.zeros(shifts.shape)
         match_counts = np.zeros(shifts.shape, dtype=np.int64)
+        experimental_gains = np.zeros(shifts.shape)
+        area_ratios = np.zeros(shifts.shape)
 
         for i, shift in zip(range(len(shifts)), shifts):
 
             shifted_theoretical_spectrum = shift_spectrum(theoretical_spectrum, shift)
-            result = similarity_object.pair(experimental_spectrum, shifted_theoretical_spectrum)
-            score, n_matches = result['score'], result['matches']
+            # result = similarity_object.pair(experimental_spectrum, shifted_theoretical_spectrum)
+            matching_pairs_scores = collect_peak_pairs(shifted_theoretical_spectrum.peaks.to_numpy,
+                                                       experimental_spectrum.peaks.to_numpy,
+                                                       tolerance=tolerance)
+            if matching_pairs_scores is None:
+                cosine_scores[i] = 0.0
+                match_counts[i] = 0
+                experimental_gains[i] = 0.0
+            else:
+                matching_pairs_scores = matching_pairs_scores[
+                                        np.argsort(matching_pairs_scores[:, 2], kind="mergesort")[::-1],
+                                        :]
+                score, n_matches = score_best_matches(matching_pairs_scores, shifted_theoretical_spectrum.peaks.to_numpy, experimental_spectrum.peaks.to_numpy)
 
-            cosine_scores[i] = score
-            match_counts[i] = n_matches
+                cosine_scores[i] = score
+                match_counts[i] = n_matches
 
-        weighted_scores = cosine_scores * (np.asarray(match_counts, dtype=np.float64) / float(len(theoretical_spectrum.mz))) ** 3.0
+                ref_idx = []
+                exp_idx = []
+                for j in range(matching_pairs_scores.shape[0]):
+                    if not matching_pairs_scores[j, 0] in ref_idx and not matching_pairs_scores[j, 1] in exp_idx:
+                        ref_idx.append(matching_pairs_scores[j, 0])
+                        exp_idx.append(matching_pairs_scores[j, 1])
+
+                ref_idx = np.array(ref_idx, dtype=np.int64)
+                exp_idx = np.array(exp_idx, dtype=np.int64)
+
+                gain = np.sum(experimental_spectrum.intensities[exp_idx] * shifted_theoretical_spectrum.intensities[ref_idx]) / np.sum(experimental_spectrum.intensities[exp_idx] ** 2.0)
+
+                experimental_gains[i] = gain
+
+                theoretical_matched_peak_area = np.sum(shifted_theoretical_spectrum.intensities[ref_idx])
+                experimental_matched_peak_area = gain * np.sum(experimental_spectrum.intensities[exp_idx])
+
+                area_ratios[i] = experimental_matched_peak_area / theoretical_matched_peak_area
+
+        weighted_scores = cosine_scores * area_ratios ** 20.0 * (np.asarray(match_counts, dtype=np.float64) / float(len(theoretical_spectrum.mz))) ** 3.0
 
         best_match_index = np.argmax(weighted_scores)
         shifted_theoretical_spectrum = shift_spectrum(theoretical_spectrum, shifts[best_match_index])
@@ -212,9 +241,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         ref_idx = np.array(ref_idx, dtype=np.int64)
         exp_idx = np.array(exp_idx, dtype=np.int64)
 
-        optfun = lambda x: np.sum((shifted_theoretical_spectrum.intensities[ref_idx] - x[0] * experimental_spectrum.intensities[exp_idx]) ** 2.0)
-
-        experimental_gain = minimize(optfun, [1.0]).x[0]
+        experimental_gain = experimental_gains[best_match_index]
 
         parity_plot_data = np.zeros((shifted_theoretical_spectrum.intensities.shape[0], 2))
         parity_plot_data[:, 0] = shifted_theoretical_spectrum.intensities
@@ -231,6 +258,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.textOutput.append(f'  Cosine score [c]: {cosine_scores[best_match_index]:.03e}')
         self.textOutput.append(
             f'  Matched peaks [n / N]: {match_counts[best_match_index]} / {len(theoretical_spectrum.mz)}')
+        self.textOutput.append(f'  Area ratio [A/A]: {area_ratios[best_match_index]:.03e}')
         self.textOutput.append(f'  Weighted score [c * (n / N)^3]: {weighted_scores[best_match_index]:.03e}')
         self.textOutput.append(f'  Parity plot R^2: {parity_plot_rsq:.03f}')
         self.textOutput.append(f'  Scan shift range: {-search_window / 2.0}:{tolerance}:{search_window / 2.0} amu')
@@ -270,4 +298,5 @@ if __name__ == "__main__":
 
     window = MainWindow()
     window.show()
+
     sys.exit(app.exec())
