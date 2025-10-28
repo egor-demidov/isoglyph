@@ -16,8 +16,9 @@ from matchms.similarity.spectrum_similarity_functions import collect_peak_pairs
 from scipy.optimize import minimize
 from matchms.similarity import CosineGreedy
 import numpy as np
+from datetime import datetime
 
-PYI = True
+PYI = False
 if PYI:
     import pyi_splash
 
@@ -138,6 +139,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         self.plot_canvas.draw()
 
+        self.textOutput.append(f'Processing run started at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}')
+
         try:
             tolerance = float(self.inputTolerance.text())
             min_rel_intensity_theoretical = float(self.inputMinIntensityTheoretical.text())
@@ -146,7 +149,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             search_window = float(self.inputWindow.text())
             charge = float(self.inputCharge.text())
         except ValueError:
-            self.textOutput.append('ERROR parsing numeric parameters. Aborting...')
+            self.textOutput.append('  ERROR parsing numeric parameters. Aborting...\n')
             return
 
         experimental_spectrum_path = Path(self.inputPath.text())
@@ -156,25 +159,23 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         try:
             theoretical_spectrum = get_theoretical_spectrum(compound_to_match, min_rel_intensity=min_rel_intensity_theoretical, min_peak_separation=peak_separation, charge=charge)
         except ValueError:
-            self.textOutput.append('ERROR parsing chemical formulas. Aborting...')
+            self.textOutput.append('  ERROR parsing chemical formulas. Aborting...\n')
             return
 
         # Load the experimental spectrum
         try:
             experimental_spectrum = get_experimental_spectrum(experimental_spectrum_path, min_abs_intensity=min_abs_intensity_experimental)
         except FileNotFoundError:
-            self.textOutput.append('ERROR loading experimental spectrum (file not found). Aborting...')
+            self.textOutput.append('  ERROR loading experimental spectrum (file not found). Aborting...\n')
             return
         except ValueError:
-            self.textOutput.append('ERROR loading experimental spectrum (parsing numeric values). Aborting...')
+            self.textOutput.append('  ERROR loading experimental spectrum (parsing numeric values). Aborting...\n')
             return
 
         # Validation of user inputs passed, save...
         self.save_defaults()
 
         similarity_object = CosineGreedy(tolerance=tolerance, mz_power=0.0, intensity_power=1.0)
-
-        self.textOutput.append(f'Attempting theoretical spectrum shifts from {-search_window/2.0} to {search_window/2.0} in increments of {tolerance} to find the best fit...')
 
         shifts = np.arange(-search_window / 2.0, search_window / 2.0 + tolerance, tolerance)
         cosine_scores = np.zeros(shifts.shape)
@@ -193,13 +194,6 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         best_match_index = np.argmax(weighted_scores)
         shifted_theoretical_spectrum = shift_spectrum(theoretical_spectrum, shifts[best_match_index])
-
-        self.textOutput.append(10 * '-' + ' ' + theoretical_spectrum.get('id') + ' ' + 10 * '-')
-
-        self.textOutput.append(f'  Cosine score [c]: {cosine_scores[best_match_index]:.03f}')
-        self.textOutput.append(f'  Matched peaks [n / N]: {match_counts[best_match_index]} / {len(theoretical_spectrum.mz)}')
-        self.textOutput.append(f'  Weighted score [c * (n / N)^3]: {weighted_scores[best_match_index]:.03f}')
-        self.textOutput.append(f'  Shift applied to theoretical spectrum: {shifts[best_match_index]:.03f} amu')
 
         matching_pairs_scores = collect_peak_pairs(shifted_theoretical_spectrum.peaks.to_numpy, experimental_spectrum.peaks.to_numpy,
                                                    tolerance=tolerance)
@@ -229,6 +223,18 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         parity_plot_order = np.argsort(parity_plot_data[:, 0])
 
         parity_plot_data[:, :] = parity_plot_data[parity_plot_order, :]
+
+        parity_plot_rsq = 1.0 - np.sum((parity_plot_data[:, 1] - parity_plot_data[:, 0]) ** 2.0) / np.sum((parity_plot_data[:, 1] - np.mean(parity_plot_data[:, 1])) ** 2.0)
+
+        self.textOutput.append(10 * '-' + ' ' + theoretical_spectrum.get('id') + ' ' + 10 * '-')
+
+        self.textOutput.append(f'  Cosine score [c]: {cosine_scores[best_match_index]:.03e}')
+        self.textOutput.append(
+            f'  Matched peaks [n / N]: {match_counts[best_match_index]} / {len(theoretical_spectrum.mz)}')
+        self.textOutput.append(f'  Weighted score [c * (n / N)^3]: {weighted_scores[best_match_index]:.03e}')
+        self.textOutput.append(f'  Parity plot R^2: {parity_plot_rsq:.03f}')
+        self.textOutput.append(f'  Scan shift range: {-search_window / 2.0}:{tolerance}:{search_window / 2.0} amu')
+        self.textOutput.append(f'  Shift applied to theoretical spectrum: {shifts[best_match_index]:.03f} amu\n')
 
         max_value = np.max(parity_plot_data.flatten())
         if max_value < 1.0:
