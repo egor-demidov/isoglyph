@@ -236,7 +236,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             'inputWindowMin'                 : (self.inputWindowMin.text, self.inputWindowMin.setText),
             'inputWindowMax'                 : (self.inputWindowMax.text, self.inputWindowMax.setText),
             'inputLinear'                    : (self.getScaleSelection, self.setScaleSelection),
-            # 'searchWindowWidget'             : {self.searchWindowWidget.currentIndex, self.searchWindowWidget.setCurrentIndex}
+            'searchWindowWidget'             : (self.searchWindowWidget.currentIndex, self.searchWindowWidget.setCurrentIndex)
         }
 
         # Initialize settings
