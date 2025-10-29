@@ -127,8 +127,10 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
     def update_ax_lo_scale(self):
         if self.inputLinear.isChecked():
             self.plot_canvas.ax_lo.set_yscale('linear')
+            self.plot_canvas.ax_lo.autoscale(enable=True, axis='y')
         else:
             self.plot_canvas.ax_lo.set_yscale('log')
+            self.plot_canvas.ax_lo.set_ylim(bottom=1.0e-2)
 
         self.plot_canvas.draw()
 
