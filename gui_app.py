@@ -75,6 +75,7 @@ class SearchWorker(QObject):
         for i in range(5):
             sleep(1)
             self.progress.emit(i + 1)
+            print('Slept..')
         self.finished.emit()
 
 class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
@@ -97,15 +98,18 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         # Component: (id, getter, setter)
         self.inputMap = {
-            self.inputCharge: ('inputCharge', self.inputCharge.value, self.inputCharge.setValue),
-            self.inputCompounds: ('inputCompounds', self.inputCompounds.text, self.inputCompounds.setText),
-            self.inputMinIntensityExperimental: ('inputMinIntensityExperimental', self.inputMinIntensityExperimental.text, self.inputMinIntensityExperimental.setText),
-            self.inputMinIntensityTheoretical: ('inputMinIntensityTheoretical', self.inputMinIntensityTheoretical.text, self.inputMinIntensityTheoretical.setText),
-            self.inputPath: ('inputPath', self.inputPath.text, self.inputPath.setText),
-            self.inputPeakSeparation: ('inputPeakSeparation', self.inputPeakSeparation.text, self.inputPeakSeparation.setText),
-            self.inputTolerance: ('inputTolerance', self.inputTolerance.text, self.inputTolerance.setText),
-            self.inputWindow: ('inputWindow', self.inputWindow.text, self.inputWindow.setText),
-            self.inputLinear: ('inputLinear', self.getScaleSelection, self.setScaleSelection)
+            'inputCharge'                    : (self.inputCharge.value, self.inputCharge.setValue),
+            'inputCompounds'                 : (self.inputCompounds.text, self.inputCompounds.setText),
+            'inputMinIntensityExperimental'  : (self.inputMinIntensityExperimental.text, self.inputMinIntensityExperimental.setText),
+            'inputMinIntensityTheoretical'   : (self.inputMinIntensityTheoretical.text, self.inputMinIntensityTheoretical.setText),
+            'inputPath'                      : (self.inputPath.text, self.inputPath.setText),
+            'inputPeakSeparation'            : (self.inputPeakSeparation.text, self.inputPeakSeparation.setText),
+            'inputTolerance'                 : (self.inputTolerance.text, self.inputTolerance.setText),
+            'inputWindowWidth'               : (self.inputWindowWidth.text, self.inputWindowWidth.setText),
+            'inputWindowMin'                 : (self.inputWindowMin.text, self.inputWindowMin.setText),
+            'inputWindowMax'                 : (self.inputWindowMax.text, self.inputWindowMax.setText),
+            'inputLinear'                    : (self.getScaleSelection, self.setScaleSelection),
+            'searchWindowWidget'             : {self.searchWindowWidget.currentIndex, self.searchWindowWidget.setCurrentIndex}
         }
 
         # Initialize settings
@@ -114,14 +118,14 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.load_defaults()
 
     def load_defaults(self):
-        for k in self.inputMap:
-            id, g, s = self.inputMap[k]
+        for id in self.inputMap:
+            g, s = self.inputMap[id]
             if self.settings.contains(id):
                 s(self.settings.value(id))
 
     def save_defaults(self):
-        for k in self.inputMap:
-            id, g, s = self.inputMap[k]
+        for id in self.inputMap:
+            g, s = self.inputMap[id]
             self.settings.setValue(id, g())
 
     def getScaleSelection(self) -> bool:
@@ -145,6 +149,15 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
     def handle_search(self):
 
+        self.thread = QThread()
+        self.worker = SearchWorker()
+        self.worker.moveToThread(self.thread)
+        self.thread.started.connect(self.worker.run)
+        self.worker.finished.connect(self.thread.quit)
+        self.worker.finished.connect(self.worker.deleteLater)
+        self.thread.finished.connect(self.thread.deleteLater)
+        self.thread.start()
+
         self.plot_canvas.reset()
 
         self.plot_canvas.draw()
@@ -156,11 +169,15 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             min_rel_intensity_theoretical = float(self.inputMinIntensityTheoretical.text())
             min_abs_intensity_experimental = float(self.inputMinIntensityExperimental.text())
             peak_separation = float(self.inputPeakSeparation.text())
-            search_window = float(self.inputWindow.text())
+            search_window_width = float(self.inputWindowWidth.text())
+            search_window_min = float(self.inputWindowMin.text())
+            search_window_max = float(self.inputWindowMax.text())
             charge = float(self.inputCharge.text())
         except ValueError:
             self.textOutput.append('  ERROR parsing numeric parameters. Aborting...\n')
             return
+
+        search_window_absolute = self.searchWindowWidget.currentIndex() == 0
 
         experimental_spectrum_path = Path(self.inputPath.text())
         compound_to_match = self.inputCompounds.text()
@@ -185,7 +202,10 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         # Validation of user inputs passed, save...
         self.save_defaults()
 
-        shifts = np.arange(-search_window / 2.0, search_window / 2.0 + tolerance, tolerance)
+        if search_window_absolute:
+            shifts = np.arange(search_window_min - theoretical_spectrum.mz[0], search_window_max - theoretical_spectrum.mz[0] + tolerance, tolerance)
+        else:
+            shifts = np.arange(-search_window_width / 2.0, search_window_width / 2.0 + tolerance, tolerance)
         cosine_scores = np.zeros(shifts.shape)
         match_counts = np.zeros(shifts.shape, dtype=np.int64)
         experimental_gains = np.zeros(shifts.shape)
@@ -297,7 +317,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.textOutput.append(f'  Weighted score [c * R^2 * (a / A)^3 * (n / N)^3]: {weighted_scores[best_match_index]:.03e}')
         self.textOutput.append(f'  Scaling factor [k]: {experimental_gains[best_match_index]:.03e}')
         self.textOutput.append(f'  Inverse scaling factor [1 / k]: {1.0 / experimental_gains[best_match_index]:.03e}')
-        self.textOutput.append(f'  Shift scan range: {-search_window / 2.0}:{tolerance}:{search_window / 2.0} amu')
+        self.textOutput.append(f'  Shift scan range: {shifts[0]:.03f}:{tolerance}:{shifts[-1]:.03f} amu')
         self.textOutput.append(f'  Shift applied to theoretical spectrum: {shifts[best_match_index]:.03f} amu\n')
 
         max_value = np.max(parity_plot_data.flatten())

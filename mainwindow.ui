@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>1388</width>
-    <height>600</height>
+    <width>1401</width>
+    <height>733</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -79,6 +79,13 @@
                </property>
               </widget>
              </item>
+             <item row="3" column="1">
+              <widget class="QLineEdit" name="inputPeakSeparation">
+               <property name="text">
+                <string>0.05</string>
+               </property>
+              </widget>
+             </item>
              <item row="4" column="0">
               <widget class="QLabel" name="label_3">
                <property name="text">
@@ -121,25 +128,70 @@
                </property>
               </widget>
              </item>
-             <item row="7" column="0">
-              <widget class="QLabel" name="label_5">
-               <property name="text">
-                <string>Search window, amu</string>
+             <item row="7" column="0" colspan="2">
+              <widget class="QTabWidget" name="searchWindowWidget">
+               <property name="currentIndex">
+                <number>0</number>
                </property>
-              </widget>
-             </item>
-             <item row="7" column="1">
-              <widget class="QLineEdit" name="inputWindow">
-               <property name="text">
-                <string>1.0</string>
+               <property name="tabsClosable">
+                <bool>false</bool>
                </property>
-              </widget>
-             </item>
-             <item row="3" column="1">
-              <widget class="QLineEdit" name="inputPeakSeparation">
-               <property name="text">
-                <string>0.05</string>
-               </property>
+               <widget class="QWidget" name="tabAbsolute">
+                <attribute name="title">
+                 <string>Search window absolute bounds</string>
+                </attribute>
+                <layout class="QFormLayout" name="formLayout_2">
+                 <item row="0" column="0">
+                  <widget class="QLabel" name="label_5">
+                   <property name="text">
+                    <string>Minimum, amu</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item row="0" column="1">
+                  <widget class="QLineEdit" name="inputWindowMin">
+                   <property name="text">
+                    <string>1.0</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item row="1" column="1">
+                  <widget class="QLineEdit" name="inputWindowMax">
+                   <property name="text">
+                    <string>1000.0</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item row="1" column="0">
+                  <widget class="QLabel" name="label_12">
+                   <property name="text">
+                    <string>Maximum, amu</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </widget>
+               <widget class="QWidget" name="tabWidth">
+                <attribute name="title">
+                 <string>Search window width</string>
+                </attribute>
+                <layout class="QFormLayout" name="formLayout_3">
+                 <item row="0" column="0">
+                  <widget class="QLabel" name="label_13">
+                   <property name="text">
+                    <string>Width, amu</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item row="0" column="1">
+                  <widget class="QLineEdit" name="inputWindowWidth">
+                   <property name="text">
+                    <string>1.0</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </widget>
               </widget>
              </item>
              <item row="8" column="0">
@@ -185,6 +237,20 @@
                </layout>
               </widget>
              </item>
+             <item row="9" column="0">
+              <widget class="QLabel" name="label_10">
+               <property name="text">
+                <string>Search progress</string>
+               </property>
+              </widget>
+             </item>
+             <item row="9" column="1">
+              <widget class="QProgressBar" name="progressBar">
+               <property name="value">
+                <number>0</number>
+               </property>
+              </widget>
+             </item>
             </layout>
            </item>
            <item>
@@ -223,8 +289,8 @@
     <rect>
      <x>0</x>
      <y>0</y>
-     <width>1388</width>
-     <height>21</height>
+     <width>1401</width>
+     <height>26</height>
     </rect>
    </property>
   </widget>
