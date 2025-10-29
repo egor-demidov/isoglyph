@@ -4,7 +4,7 @@ import matplotlib
 matplotlib.use('qtagg')
 
 from PyQt6 import QtWidgets, uic
-from PyQt6.QtCore import QSettings
+from PyQt6.QtCore import QSettings, QObject, QThread, pyqtSignal
 
 from MainWindow import Ui_MainWindow
 
@@ -13,9 +13,9 @@ from matplotlib.figure import Figure
 from matplotlib.gridspec import GridSpec
 from pathlib import Path
 from matchms.similarity.spectrum_similarity_functions import collect_peak_pairs, score_best_matches
-from matchms.similarity import CosineGreedy
 import numpy as np
 from datetime import datetime
+from time import sleep
 
 PYI = False
 if PYI:
@@ -27,7 +27,7 @@ from gui_processing_logic import get_experimental_spectrum, get_theoretical_spec
 # Command to package app:
 # pyinstaller --onefile --noconsole --exclude PyQt5 --splash .\splash.png .\gui_app.py
 
-VERSION_STRING = '1.2'
+VERSION_STRING = '1.3'
 
 class MplCanvas(FigureCanvasQTAgg):
 
@@ -66,7 +66,16 @@ class MplCanvas(FigureCanvasQTAgg):
         self.fig.tight_layout()
 
 
+class SearchWorker(QObject):
 
+    finished = pyqtSignal()
+    progress = pyqtSignal(int)
+
+    def run(self):
+        for i in range(5):
+            sleep(1)
+            self.progress.emit(i + 1)
+        self.finished.emit()
 
 class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
@@ -283,10 +292,12 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.textOutput.append(f'  Cosine score [c]: {cosine_scores[best_match_index]:.03e}')
         self.textOutput.append(
             f'  Matched peaks [n / N]: {match_counts[best_match_index]} / {len(theoretical_spectrum.mz)}')
-        self.textOutput.append(f'  Area ratio [A/A]: {area_ratios[best_match_index]:.03e}')
-        self.textOutput.append(f'  Weighted score [c * (n / N)^3]: {weighted_scores[best_match_index]:.03e}')
+        self.textOutput.append(f'  Area ratio [a / A]: {area_ratios[best_match_index]:.03e}')
         self.textOutput.append(f'  Parity plot R^2: {parity_plot_rsq:.03f}')
-        self.textOutput.append(f'  Scan shift range: {-search_window / 2.0}:{tolerance}:{search_window / 2.0} amu')
+        self.textOutput.append(f'  Weighted score [c * R^2 * (a / A)^3 * (n / N)^3]: {weighted_scores[best_match_index]:.03e}')
+        self.textOutput.append(f'  Scaling factor [k]: {experimental_gains[best_match_index]:.03e}')
+        self.textOutput.append(f'  Inverse scaling factor [1 / k]: {1.0 / experimental_gains[best_match_index]:.03e}')
+        self.textOutput.append(f'  Shift scan range: {-search_window / 2.0}:{tolerance}:{search_window / 2.0} amu')
         self.textOutput.append(f'  Shift applied to theoretical spectrum: {shifts[best_match_index]:.03f} amu\n')
 
         max_value = np.max(parity_plot_data.flatten())
@@ -304,8 +315,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
                      colors='red', alpha=0.5, linewidth=3.0)
         self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
 
-        self.plot_canvas.ax_lo.vlines(experimental_spectrum.mz[min(exp_idx):max(exp_idx)], [0],
-                     experimental_gain * experimental_spectrum.intensities[min(exp_idx):max(exp_idx)],
+        self.plot_canvas.ax_lo.vlines(experimental_spectrum.mz[min(exp_idx):max(exp_idx)+1], [0],
+                     experimental_gain * experimental_spectrum.intensities[min(exp_idx):max(exp_idx)+1],
                      colors='red', alpha=0.5, linewidth=3.0)
         self.plot_canvas.ax_lo.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
 
