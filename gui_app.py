@@ -18,7 +18,7 @@ from matchms import Spectrum
 import numpy as np
 from datetime import datetime
 
-PYI = False
+PYI = True
 if PYI:
     import pyi_splash
 
