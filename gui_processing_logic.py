@@ -55,7 +55,7 @@ def get_theoretical_spectrum(formula: str, charge: float = 1.0, min_rel_intensit
             merged_probs.append(theoretical_probs[i])
 
     # Create a matchms Spectrum
-    theoretical_spectrum = Spectrum(np.array(merged_masses), np.array(merged_probs), metadata={'id': formula})
+    theoretical_spectrum = Spectrum(np.array(merged_masses), np.array(merged_probs), metadata={'id': formula, 'precursor_mz': 0.0})
     theoretical_spectrum = select_by_relative_intensity(theoretical_spectrum, intensity_from=min_rel_intensity,
                                                          intensity_to=1.0)
     theoretical_spectrum = normalize_intensities(theoretical_spectrum)
@@ -86,7 +86,7 @@ def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0) -> Spe
 
     # Create a matchms Spectrum
     experimental_spectrum = Spectrum(experimental_data[:, 0], experimental_data[:, 1],
-                                     metadata={'id': 'experimental'})
+                                     metadata={'id': 'experimental', 'precursor_mz': 0.0})
 
     # Discard peaks below certain relative intensity and normalize
     experimental_spectrum = select_by_intensity(experimental_spectrum, intensity_from=min_abs_intensity, intensity_to=float('inf'))
