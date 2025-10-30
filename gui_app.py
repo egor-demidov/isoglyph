@@ -108,7 +108,7 @@ class SearchWorker(QObject):
 
         for i, shift in zip(range(len(shifts)), shifts):
 
-            if i % progress_update_period == 0:
+            if progress_update_period > 0 and i % progress_update_period == 0:
                 self.progress.emit(int(i / progress_update_period))
 
             shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
