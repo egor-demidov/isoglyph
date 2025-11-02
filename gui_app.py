@@ -231,7 +231,10 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         # self.plotWidget.setLayout(layout)
 
         self.buttonRun.clicked.connect(self.handle_search)
+        self.buttonNextPlot.clicked.connect(self.handle_next_plot)
         self.inputLinear.toggled.connect(self.update_ax_lo_scale)
+
+        self.plotted_result_idx = 0
 
         # Component: (id, getter, setter)
         self.inputMap = {
@@ -254,6 +257,11 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.settings = QSettings("edemidov.com", "Mass Spec Processing")
         #self.settings.clear()
         self.load_defaults()
+
+    def handle_next_plot(self):
+        self.plot_canvas.reset()
+        self.plotted_result_idx += 1
+        self.plot_search_result(self.plotted_result_idx)
 
     def update_progress(self, val: int):
         self.progressBar.setValue(val)
@@ -279,7 +287,68 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         else:
             self.inputLog.setChecked(True)
 
+    def plot_search_result(self, idx: int):
+        shift = self.search_results[idx].shift
+        tolerance = self.search_results[idx].tolerance
+        experimental_gain = self.search_results[idx].experimental_gain
+
+        shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
+
+        matching_pairs_scores = collect_peak_pairs(shifted_theoretical_spectrum.peaks.to_numpy,
+                                                   self.experimental_spectrum.peaks.to_numpy,
+                                                   tolerance=tolerance)
+        if matching_pairs_scores is None:
+            return
+        matching_pairs_scores = matching_pairs_scores[np.argsort(matching_pairs_scores[:, 2], kind="mergesort")[::-1],
+                                :]
+
+        ref_idx = []
+        exp_idx = []
+        for i in range(matching_pairs_scores.shape[0]):
+            if not matching_pairs_scores[i, 0] in ref_idx and not matching_pairs_scores[i, 1] in exp_idx:
+                ref_idx.append(matching_pairs_scores[i, 0])
+                exp_idx.append(matching_pairs_scores[i, 1])
+
+        ref_idx = np.array(ref_idx, dtype=np.int64)
+        exp_idx = np.array(exp_idx, dtype=np.int64)
+
+        parity_plot_data = np.zeros((shifted_theoretical_spectrum.intensities.shape[0], 2))
+        parity_plot_data[:, 0] = shifted_theoretical_spectrum.intensities
+        parity_plot_data[ref_idx, 1] = experimental_gain * self.experimental_spectrum.intensities[exp_idx]
+
+        parity_plot_order = np.argsort(parity_plot_data[:, 0])
+
+        parity_plot_data[:, :] = parity_plot_data[parity_plot_order, :]
+
+        max_value = np.max(parity_plot_data.flatten())
+        if max_value < 1.0:
+            max_value = 1.0
+
+        self.plot_canvas.ax_right.set_xlim((-0.05, max_value + 0.05))
+        self.plot_canvas.ax_right.set_ylim((-0.05, max_value + 0.05))
+
+        self.plot_canvas.ax_right.plot([0, max_value], [0, max_value], '--k')
+        self.plot_canvas.ax_right.plot(parity_plot_data[:, 0], parity_plot_data[:, 1], 'ok')
+
+        self.plot_canvas.ax_hi.vlines(self.experimental_spectrum.mz[exp_idx], [0],
+                     experimental_gain * self.experimental_spectrum.intensities[exp_idx],
+                     colors='red', alpha=0.5, linewidth=3.0)
+        self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
+
+        self.plot_canvas.ax_lo.vlines(self.experimental_spectrum.mz[min(exp_idx):max(exp_idx)+1], [0],
+                     experimental_gain * self.experimental_spectrum.intensities[min(exp_idx):max(exp_idx)+1],
+                     colors='red', alpha=0.5, linewidth=3.0)
+        self.plot_canvas.ax_lo.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
+
+        self.update_ax_lo_scale()
+
+        self.plot_canvas.figure.legend(['Experimental', 'Theoretical'])
+
+        self.plot_canvas.draw()
+
     def output_results(self, search_results: list[SearchResult]):
+
+        self.search_results = search_results.copy()
 
         for idx in range(len(search_results)):
 
@@ -291,37 +360,6 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             experimental_gain = search_results[idx].experimental_gain
             parity_plot_rsq = search_results[idx].parity_plot_rsq
             area_ratio = search_results[idx].area_ratio
-
-            shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
-
-            matching_pairs_scores = collect_peak_pairs(shifted_theoretical_spectrum.peaks.to_numpy, self.experimental_spectrum.peaks.to_numpy,
-                                                       tolerance=tolerance)
-            if matching_pairs_scores is None:
-                return
-            matching_pairs_scores = matching_pairs_scores[np.argsort(matching_pairs_scores[:, 2], kind="mergesort")[::-1],
-                                    :]
-
-            ref_idx = []
-            exp_idx = []
-            for i in range(matching_pairs_scores.shape[0]):
-                if not matching_pairs_scores[i, 0] in ref_idx and not matching_pairs_scores[i, 1] in exp_idx:
-                    ref_idx.append(matching_pairs_scores[i, 0])
-                    exp_idx.append(matching_pairs_scores[i, 1])
-
-            ref_idx = np.array(ref_idx, dtype=np.int64)
-            exp_idx = np.array(exp_idx, dtype=np.int64)
-
-            experimental_gain = experimental_gain
-
-            parity_plot_data = np.zeros((shifted_theoretical_spectrum.intensities.shape[0], 2))
-            parity_plot_data[:, 0] = shifted_theoretical_spectrum.intensities
-            parity_plot_data[ref_idx, 1] = experimental_gain * self.experimental_spectrum.intensities[exp_idx]
-
-            parity_plot_order = np.argsort(parity_plot_data[:, 0])
-
-            parity_plot_data[:, :] = parity_plot_data[parity_plot_order, :]
-
-            parity_plot_rsq = 1.0 - np.sum((parity_plot_data[:, 1] - parity_plot_data[:, 0]) ** 2.0) / np.sum((parity_plot_data[:, 1] - np.mean(parity_plot_data[:, 1])) ** 2.0)
 
             self.textOutput.append(10 * '-' + ' ' + self.theoretical_spectrum.get('id') + f' candidate {idx+1} / {self.n_candidates} ' + 10 * '-')
 
@@ -336,31 +374,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             # self.textOutput.append(f'  Shift scan range: {min_shift:.03f}:{tolerance}:{max_shift:.03f} amu')
             self.textOutput.append(f'  Shift applied to theoretical spectrum: {shift:.03f} amu\n')
 
-        # max_value = np.max(parity_plot_data.flatten())
-        # if max_value < 1.0:
-        #     max_value = 1.0
-        #
-        # self.plot_canvas.ax_right.set_xlim((-0.05, max_value + 0.05))
-        # self.plot_canvas.ax_right.set_ylim((-0.05, max_value + 0.05))
-        #
-        # self.plot_canvas.ax_right.plot([0, max_value], [0, max_value], '--k')
-        # self.plot_canvas.ax_right.plot(parity_plot_data[:, 0], parity_plot_data[:, 1], 'ok')
-        #
-        # self.plot_canvas.ax_hi.vlines(self.experimental_spectrum.mz[exp_idx], [0],
-        #              experimental_gain * self.experimental_spectrum.intensities[exp_idx],
-        #              colors='red', alpha=0.5, linewidth=3.0)
-        # self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
-        #
-        # self.plot_canvas.ax_lo.vlines(self.experimental_spectrum.mz[min(exp_idx):max(exp_idx)+1], [0],
-        #              experimental_gain * self.experimental_spectrum.intensities[min(exp_idx):max(exp_idx)+1],
-        #              colors='red', alpha=0.5, linewidth=3.0)
-        # self.plot_canvas.ax_lo.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
-        #
-        # self.update_ax_lo_scale()
-        #
-        # self.plot_canvas.figure.legend(['Experimental', 'Theoretical'])
-        #
-        # self.plot_canvas.draw()
+        self.plot_search_result(0)
 
         self.buttonRun.setEnabled(True)
         self.progressBar.setValue(0)
@@ -382,7 +396,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         self.plot_canvas.draw()
 
-        self.textOutput.append(f'Processing run started at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}')
+        self.textOutput.append(f'Processing run started at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n')
 
         try:
             tolerance = float(self.inputTolerance.text())
