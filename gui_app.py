@@ -232,6 +232,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         self.buttonRun.clicked.connect(self.handle_search)
         self.buttonNextPlot.clicked.connect(self.handle_next_plot)
+        self.buttonPreviousPlot.clicked.connect(self.handle_prev_plot)
         self.inputLinear.toggled.connect(self.update_ax_lo_scale)
 
         self.plotted_result_idx = 0
@@ -258,10 +259,24 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         #self.settings.clear()
         self.load_defaults()
 
+    def update_candidate_switcher(self):
+        self.buttonNextPlot.setEnabled(self.plotted_result_idx < len(self.search_results) - 1)
+        self.buttonPreviousPlot.setEnabled(self.plotted_result_idx > 0)
+        self.plotNumberLabel.setText(f'{self.plotted_result_idx + 1} / {len(self.search_results)}')
+
     def handle_next_plot(self):
         self.plot_canvas.reset()
-        self.plotted_result_idx += 1
-        self.plot_search_result(self.plotted_result_idx)
+        if self.plotted_result_idx < len(self.search_results) - 1:
+            self.plotted_result_idx += 1
+            self.plot_search_result(self.plotted_result_idx)
+            self.update_candidate_switcher()
+
+    def handle_prev_plot(self):
+        self.plot_canvas.reset()
+        if self.plotted_result_idx > 0:
+            self.plotted_result_idx -= 1
+            self.plot_search_result(self.plotted_result_idx)
+            self.update_candidate_switcher()
 
     def update_progress(self, val: int):
         self.progressBar.setValue(val)
@@ -375,6 +390,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.textOutput.append(f'  Shift applied to theoretical spectrum: {shift:.03f} amu\n')
 
         self.plot_search_result(0)
+        self.update_candidate_switcher()
 
         self.buttonRun.setEnabled(True)
         self.progressBar.setValue(0)

@@ -321,6 +321,9 @@
            </item>
            <item>
             <widget class="QToolButton" name="buttonPreviousPlot">
+             <property name="enabled">
+              <bool>false</bool>
+             </property>
              <property name="text">
               <string>&lt;</string>
              </property>
@@ -335,6 +338,9 @@
            </item>
            <item>
             <widget class="QToolButton" name="buttonNextPlot">
+             <property name="enabled">
+              <bool>false</bool>
+             </property>
              <property name="text">
               <string>&gt;</string>
              </property>
