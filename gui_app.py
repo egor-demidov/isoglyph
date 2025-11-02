@@ -18,7 +18,7 @@ from matchms import Spectrum
 import numpy as np
 from datetime import datetime
 
-PYI = True
+PYI = False
 if PYI:
     import pyi_splash
 
@@ -27,6 +27,8 @@ from gui_processing_logic import get_experimental_spectrum, get_theoretical_spec
 
 # Command to package app:
 # pyinstaller --onefile --noconsole --exclude PyQt5 --splash .\splash.png .\gui_app.py
+# on Mac:
+# pyinstaller --windowed --name "Mass Spec Processing" gui_app.py
 
 VERSION_STRING = '1.3'
 
