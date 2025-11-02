@@ -29,6 +29,7 @@ from gui_processing_logic import get_experimental_spectrum, get_theoretical_spec
 # pyinstaller --onefile --noconsole --exclude PyQt5 --splash .\splash.png .\gui_app.py
 # on Mac:
 # pyinstaller --windowed --name "Mass Spec Processing" gui_app.py
+# hdiutil create -volname "Mass Spec Processing" -srcfolder "dist/Mass Spec Processing.app" -ov -format UDZO dist/MassSpec.dmg
 
 VERSION_STRING = '1.3'
 
