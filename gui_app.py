@@ -17,6 +17,7 @@ from matchms.similarity.spectrum_similarity_functions import collect_peak_pairs,
 from matchms import Spectrum
 import numpy as np
 from datetime import datetime
+from dataclasses import dataclass
 
 PYI = False
 if PYI:
@@ -31,7 +32,7 @@ from gui_processing_logic import get_experimental_spectrum, get_theoretical_spec
 # pyinstaller --windowed --name "Mass Spec Processing" gui_app.py
 # hdiutil create -volname "Mass Spec Processing" -srcfolder "dist/Mass Spec Processing.app" -ov -format UDZO dist/MassSpec.dmg
 
-VERSION_STRING = '1.3'
+VERSION_STRING = '1.4'
 
 class MplCanvas(FigureCanvasQTAgg):
 
@@ -69,11 +70,21 @@ class MplCanvas(FigureCanvasQTAgg):
 
         self.fig.tight_layout()
 
+@dataclass
+class SearchResult:
+    shift: float
+    tolerance: float
+    match_count: int
+    cosine_score: float
+    weighted_score: float
+    experimental_gain: float
+    parity_plot_rsq: float
+    area_ratio: float
 
 class SearchWorker(QObject):
 
     finished = pyqtSignal()
-    transmit_result = pyqtSignal(float, float, float, float, int, float, float, float, float, float)
+    transmit_result = pyqtSignal(list)  # Takes a list of SearchResult instances
     progress = pyqtSignal(int)
 
     def __init__(self,
@@ -83,7 +94,8 @@ class SearchWorker(QObject):
                  search_window_min: float,
                  search_window_max: float,
                  search_window_width: float,
-                 tolerance: float
+                 tolerance: float,
+                 n_candidates: int
             ):
         self.theoretical_spectrum = Spectrum(theoretical_spectrum.mz.copy(), theoretical_spectrum.intensities.copy(), metadata=theoretical_spectrum.metadata.copy())
         self.experimental_spectrum = Spectrum(experimental_spectrum.mz.copy(), experimental_spectrum.intensities.copy(), metadata=experimental_spectrum.metadata.copy())
@@ -92,6 +104,7 @@ class SearchWorker(QObject):
         self.search_window_max = search_window_max
         self.search_window_width = search_window_width
         self.tolerance = tolerance
+        self.n_candidates = n_candidates
 
         super().__init__()
 
@@ -180,30 +193,24 @@ class SearchWorker(QObject):
         weighted_scores = cosine_scores * area_ratios ** 3.0 * rsqs * (
                     np.asarray(match_counts, dtype=np.float64) / float(len(self.theoretical_spectrum.mz))) ** 3.0
 
-        best_match_index = np.argmax(weighted_scores)
+        top_candidate_indices = np.argsort(weighted_scores)[::-1][:self.n_candidates]
 
-        # self,
-        # shift: float,
-        # min_shift: float,
-        # max_shift: float,
-        # tolerance: float,
-        # match_count: int,
-        # cosine_score: float,
-        # weighted_score: float,
-        # experimental_gain: float,
-        # parity_plot_rsq: float,
-        # area_ratio: float):
+        top_candidates = []
+
+        for i in top_candidate_indices:
+            top_candidates.append(SearchResult(
+                shift=shifts[i],
+                tolerance=self.tolerance,
+                match_count=match_counts[i],
+                cosine_score=cosine_scores[i],
+                weighted_score=weighted_scores[i],
+                experimental_gain=experimental_gains[i],
+                parity_plot_rsq=rsqs[i],
+                area_ratio=area_ratios[i]
+            ))
+
         self.transmit_result.emit(
-            shifts[best_match_index],
-            shifts[0],
-            shifts[-1],
-            self.tolerance,
-            match_counts[best_match_index],
-            cosine_scores[best_match_index],
-            weighted_scores[best_match_index],
-            experimental_gains[best_match_index],
-            rsqs[best_match_index],
-            area_ratios[best_match_index]
+            top_candidates.copy()
         )
 
         self.finished.emit()
@@ -229,6 +236,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         # Component: (id, getter, setter)
         self.inputMap = {
             'inputCharge'                    : (self.inputCharge.value, self.inputCharge.setValue),
+            'inputCandidates'                : (self.inputCandidates.value, self.inputCandidates.setValue),
             'inputCompounds'                 : (self.inputCompounds.text, self.inputCompounds.setText),
             'inputMinIntensityExperimental'  : (self.inputMinIntensityExperimental.text, self.inputMinIntensityExperimental.setText),
             'inputMinIntensityTheoretical'   : (self.inputMinIntensityTheoretical.text, self.inputMinIntensityTheoretical.setText),
@@ -271,87 +279,88 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         else:
             self.inputLog.setChecked(True)
 
-    def output_results(self,
-                       shift: float,
-                       min_shift: float,
-                       max_shift: float,
-                       tolerance: float,
-                       match_count: int,
-                       cosine_score: float,
-                       weighted_score: float,
-                       experimental_gain: float,
-                       parity_plot_rsq: float,
-                       area_ratio: float):
+    def output_results(self, search_results: list[SearchResult]):
 
-        shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
+        for idx in range(len(search_results)):
 
-        matching_pairs_scores = collect_peak_pairs(shifted_theoretical_spectrum.peaks.to_numpy, self.experimental_spectrum.peaks.to_numpy,
-                                                   tolerance=tolerance)
-        if matching_pairs_scores is None:
-            return
-        matching_pairs_scores = matching_pairs_scores[np.argsort(matching_pairs_scores[:, 2], kind="mergesort")[::-1],
-                                :]
+            shift = search_results[idx].shift
+            tolerance = search_results[idx].tolerance
+            match_count = search_results[idx].match_count
+            cosine_score = search_results[idx].cosine_score
+            weighted_score = search_results[idx].weighted_score
+            experimental_gain = search_results[idx].experimental_gain
+            parity_plot_rsq = search_results[idx].parity_plot_rsq
+            area_ratio = search_results[idx].area_ratio
 
-        ref_idx = []
-        exp_idx = []
-        for i in range(matching_pairs_scores.shape[0]):
-            if not matching_pairs_scores[i, 0] in ref_idx and not matching_pairs_scores[i, 1] in exp_idx:
-                ref_idx.append(matching_pairs_scores[i, 0])
-                exp_idx.append(matching_pairs_scores[i, 1])
+            shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
 
-        ref_idx = np.array(ref_idx, dtype=np.int64)
-        exp_idx = np.array(exp_idx, dtype=np.int64)
+            matching_pairs_scores = collect_peak_pairs(shifted_theoretical_spectrum.peaks.to_numpy, self.experimental_spectrum.peaks.to_numpy,
+                                                       tolerance=tolerance)
+            if matching_pairs_scores is None:
+                return
+            matching_pairs_scores = matching_pairs_scores[np.argsort(matching_pairs_scores[:, 2], kind="mergesort")[::-1],
+                                    :]
 
-        experimental_gain = experimental_gain
+            ref_idx = []
+            exp_idx = []
+            for i in range(matching_pairs_scores.shape[0]):
+                if not matching_pairs_scores[i, 0] in ref_idx and not matching_pairs_scores[i, 1] in exp_idx:
+                    ref_idx.append(matching_pairs_scores[i, 0])
+                    exp_idx.append(matching_pairs_scores[i, 1])
 
-        parity_plot_data = np.zeros((shifted_theoretical_spectrum.intensities.shape[0], 2))
-        parity_plot_data[:, 0] = shifted_theoretical_spectrum.intensities
-        parity_plot_data[ref_idx, 1] = experimental_gain * self.experimental_spectrum.intensities[exp_idx]
+            ref_idx = np.array(ref_idx, dtype=np.int64)
+            exp_idx = np.array(exp_idx, dtype=np.int64)
 
-        parity_plot_order = np.argsort(parity_plot_data[:, 0])
+            experimental_gain = experimental_gain
 
-        parity_plot_data[:, :] = parity_plot_data[parity_plot_order, :]
+            parity_plot_data = np.zeros((shifted_theoretical_spectrum.intensities.shape[0], 2))
+            parity_plot_data[:, 0] = shifted_theoretical_spectrum.intensities
+            parity_plot_data[ref_idx, 1] = experimental_gain * self.experimental_spectrum.intensities[exp_idx]
 
-        parity_plot_rsq = 1.0 - np.sum((parity_plot_data[:, 1] - parity_plot_data[:, 0]) ** 2.0) / np.sum((parity_plot_data[:, 1] - np.mean(parity_plot_data[:, 1])) ** 2.0)
+            parity_plot_order = np.argsort(parity_plot_data[:, 0])
 
-        self.textOutput.append(10 * '-' + ' ' + self.theoretical_spectrum.get('id') + ' ' + 10 * '-')
+            parity_plot_data[:, :] = parity_plot_data[parity_plot_order, :]
 
-        self.textOutput.append(f'  Cosine score [c]: {cosine_score:.03e}')
-        self.textOutput.append(
-            f'  Matched peaks [n / N]: {match_count} / {len(self.theoretical_spectrum.mz)}')
-        self.textOutput.append(f'  Area ratio [a / A]: {area_ratio:.03e}')
-        self.textOutput.append(f'  Parity plot R^2: {parity_plot_rsq:.03f}')
-        self.textOutput.append(f'  Weighted score [c * R^2 * (a / A)^3 * (n / N)^3]: {weighted_score:.03e}')
-        self.textOutput.append(f'  Scaling factor [k]: {experimental_gain:.03e}')
-        self.textOutput.append(f'  Inverse scaling factor [1 / k]: {1.0 / experimental_gain:.03e}')
-        self.textOutput.append(f'  Shift scan range: {min_shift:.03f}:{tolerance}:{max_shift:.03f} amu')
-        self.textOutput.append(f'  Shift applied to theoretical spectrum: {shift:.03f} amu\n')
+            parity_plot_rsq = 1.0 - np.sum((parity_plot_data[:, 1] - parity_plot_data[:, 0]) ** 2.0) / np.sum((parity_plot_data[:, 1] - np.mean(parity_plot_data[:, 1])) ** 2.0)
 
-        max_value = np.max(parity_plot_data.flatten())
-        if max_value < 1.0:
-            max_value = 1.0
+            self.textOutput.append(10 * '-' + ' ' + self.theoretical_spectrum.get('id') + f' candidate {idx+1} / {self.n_candidates} ' + 10 * '-')
 
-        self.plot_canvas.ax_right.set_xlim((-0.05, max_value + 0.05))
-        self.plot_canvas.ax_right.set_ylim((-0.05, max_value + 0.05))
+            self.textOutput.append(f'  Cosine score [c]: {cosine_score:.03e}')
+            self.textOutput.append(
+                f'  Matched peaks [n / N]: {match_count} / {len(self.theoretical_spectrum.mz)}')
+            self.textOutput.append(f'  Area ratio [a / A]: {area_ratio:.03e}')
+            self.textOutput.append(f'  Parity plot R^2: {parity_plot_rsq:.03f}')
+            self.textOutput.append(f'  Weighted score [c * R^2 * (a / A)^3 * (n / N)^3]: {weighted_score:.03e}')
+            self.textOutput.append(f'  Scaling factor [k]: {experimental_gain:.03e}')
+            self.textOutput.append(f'  Inverse scaling factor [1 / k]: {1.0 / experimental_gain:.03e}')
+            # self.textOutput.append(f'  Shift scan range: {min_shift:.03f}:{tolerance}:{max_shift:.03f} amu')
+            self.textOutput.append(f'  Shift applied to theoretical spectrum: {shift:.03f} amu\n')
 
-        self.plot_canvas.ax_right.plot([0, max_value], [0, max_value], '--k')
-        self.plot_canvas.ax_right.plot(parity_plot_data[:, 0], parity_plot_data[:, 1], 'ok')
-
-        self.plot_canvas.ax_hi.vlines(self.experimental_spectrum.mz[exp_idx], [0],
-                     experimental_gain * self.experimental_spectrum.intensities[exp_idx],
-                     colors='red', alpha=0.5, linewidth=3.0)
-        self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
-
-        self.plot_canvas.ax_lo.vlines(self.experimental_spectrum.mz[min(exp_idx):max(exp_idx)+1], [0],
-                     experimental_gain * self.experimental_spectrum.intensities[min(exp_idx):max(exp_idx)+1],
-                     colors='red', alpha=0.5, linewidth=3.0)
-        self.plot_canvas.ax_lo.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
-
-        self.update_ax_lo_scale()
-
-        self.plot_canvas.figure.legend(['Experimental', 'Theoretical'])
-
-        self.plot_canvas.draw()
+        # max_value = np.max(parity_plot_data.flatten())
+        # if max_value < 1.0:
+        #     max_value = 1.0
+        #
+        # self.plot_canvas.ax_right.set_xlim((-0.05, max_value + 0.05))
+        # self.plot_canvas.ax_right.set_ylim((-0.05, max_value + 0.05))
+        #
+        # self.plot_canvas.ax_right.plot([0, max_value], [0, max_value], '--k')
+        # self.plot_canvas.ax_right.plot(parity_plot_data[:, 0], parity_plot_data[:, 1], 'ok')
+        #
+        # self.plot_canvas.ax_hi.vlines(self.experimental_spectrum.mz[exp_idx], [0],
+        #              experimental_gain * self.experimental_spectrum.intensities[exp_idx],
+        #              colors='red', alpha=0.5, linewidth=3.0)
+        # self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
+        #
+        # self.plot_canvas.ax_lo.vlines(self.experimental_spectrum.mz[min(exp_idx):max(exp_idx)+1], [0],
+        #              experimental_gain * self.experimental_spectrum.intensities[min(exp_idx):max(exp_idx)+1],
+        #              colors='red', alpha=0.5, linewidth=3.0)
+        # self.plot_canvas.ax_lo.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
+        #
+        # self.update_ax_lo_scale()
+        #
+        # self.plot_canvas.figure.legend(['Experimental', 'Theoretical'])
+        #
+        # self.plot_canvas.draw()
 
         self.buttonRun.setEnabled(True)
         self.progressBar.setValue(0)
@@ -384,6 +393,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             search_window_min = float(self.inputWindowMin.text())
             search_window_max = float(self.inputWindowMax.text())
             charge = float(self.inputCharge.text())
+            self.n_candidates = int(self.inputCandidates.value())
         except ValueError:
             self.textOutput.append('  ERROR parsing numeric parameters. Aborting...\n')
             return
@@ -422,7 +432,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             search_window_min=search_window_min,
             search_window_max=search_window_max,
             search_window_width=search_window_width,
-            tolerance=tolerance
+            tolerance=tolerance,
+            n_candidates=self.n_candidates
         )
         self.worker.moveToThread(self.thread)
         self.thread.started.connect(self.worker.run)
