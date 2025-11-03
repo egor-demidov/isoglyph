@@ -314,6 +314,12 @@
            </item>
            <item>
             <widget class="QLabel" name="label_14">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Minimum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="text">
               <string>Show candidate #</string>
              </property>
@@ -331,6 +337,12 @@
            </item>
            <item>
             <widget class="QLabel" name="plotNumberLabel">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Minimum">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
              <property name="text">
               <string>1 / 1</string>
              </property>
@@ -351,6 +363,12 @@
         </item>
         <item>
          <widget class="QWidget" name="plotWidget" native="true">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+            <horstretch>0</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
           <layout class="QVBoxLayout" name="verticalLayout_6"/>
          </widget>
         </item>
@@ -366,7 +384,7 @@
      <x>0</x>
      <y>0</y>
      <width>1488</width>
-     <height>21</height>
+     <height>26</height>
     </rect>
    </property>
   </widget>
