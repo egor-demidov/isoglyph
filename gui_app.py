@@ -376,6 +376,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             parity_plot_rsq = search_results[idx].parity_plot_rsq
             area_ratio = search_results[idx].area_ratio
 
+            shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
+
             self.textOutput.append(10 * '-' + ' ' + self.theoretical_spectrum.get('id') + f' candidate {idx+1} / {self.n_candidates} ' + 10 * '-')
 
             self.textOutput.append(f'  Cosine score [c]: {cosine_score:.03e}')
@@ -387,8 +389,10 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.textOutput.append(f'  Scaling factor [k]: {experimental_gain:.03e}')
             self.textOutput.append(f'  Inverse scaling factor [1 / k]: {1.0 / experimental_gain:.03e}')
             # self.textOutput.append(f'  Shift scan range: {min_shift:.03f}:{tolerance}:{max_shift:.03f} amu')
-            self.textOutput.append(f'  Shift applied to theoretical spectrum: {shift:.03f} amu\n')
+            self.textOutput.append(f'  Shift applied to theoretical spectrum: {shift:.03f} amu')
+            self.textOutput.append(f'  Average mass: {np.dot(shifted_theoretical_spectrum.mz, shifted_theoretical_spectrum.intensities / np.sum(shifted_theoretical_spectrum.intensities)):.03f} amu\n')
 
+        self.plotted_result_idx = 0
         self.plot_search_result(0)
         self.update_candidate_switcher()
 
