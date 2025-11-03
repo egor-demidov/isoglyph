@@ -5,6 +5,7 @@
 !*.ui
 !*.png
 !*.afdesign
+!*.pptx
 !experimental_spectrum.tsv
 !README.md
 !requirements.txt
