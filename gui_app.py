@@ -32,7 +32,7 @@ from gui_processing_logic import get_experimental_spectrum, get_theoretical_spec
 # pyinstaller --windowed --name "Mass Spec Processing" gui_app.py
 # hdiutil create -volname "Mass Spec Processing" -srcfolder "dist/Mass Spec Processing.app" -ov -format UDZO "dist/Mass Spec Processing.dmg"
 
-VERSION_STRING = '1.4'
+VERSION_STRING = '1.5'
 
 class MplCanvas(FigureCanvasQTAgg):
 
@@ -302,12 +302,43 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         else:
             self.inputLog.setChecked(True)
 
+    def reset_candidate_outputs(self):
+        self.outputCandidateCosineScore.clear()
+        self.outputCandidateMatchedPeaks.clear()
+        self.outputCandidateAreaRatio.clear()
+        self.outputCandidateRsq.clear()
+        self.outputCandidateWeightedScore.clear()
+        self.outputCandidateScalingFactor.clear()
+        self.outputCandidateInverseScalingFactor.clear()
+        self.outputCandidateShift.clear()
+        self.outputCandidateAverageMass.clear()
+
     def plot_search_result(self, idx: int):
+        score = self.search_results[idx].cosine_score
+        matched_peaks = self.search_results[idx].match_count
+        area_ratio = self.search_results[idx].area_ratio
+        parity_plot_rsq = self.search_results[idx].parity_plot_rsq
+        weighted_score = self.search_results[idx].weighted_score
+        scaling_factor = self.search_results[idx].experimental_gain
+        inverse_scaling_factor = 1.0 / scaling_factor
         shift = self.search_results[idx].shift
         tolerance = self.search_results[idx].tolerance
         experimental_gain = self.search_results[idx].experimental_gain
 
         shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
+
+        average_mass = np.dot(shifted_theoretical_spectrum.mz, shifted_theoretical_spectrum.intensities / np.sum(shifted_theoretical_spectrum.intensities))
+
+        # Set the output fields under the plot
+        self.outputCandidateCosineScore.setText(f'{score:.03f}')
+        self.outputCandidateMatchedPeaks.setText(f'{matched_peaks} / {len(shifted_theoretical_spectrum.mz)}')
+        self.outputCandidateAreaRatio.setText(f'{area_ratio:.03f}')
+        self.outputCandidateRsq.setText(f'{parity_plot_rsq:.03f}')
+        self.outputCandidateWeightedScore.setText(f'{weighted_score:.03f}')
+        self.outputCandidateScalingFactor.setText(f'{scaling_factor:.03e}')
+        self.outputCandidateInverseScalingFactor.setText(f'{inverse_scaling_factor:.03e}')
+        self.outputCandidateShift.setText(f'{shift:.03f}')
+        self.outputCandidateAverageMass.setText(f'{average_mass:.03f}')
 
         matching_pairs_scores = collect_peak_pairs(shifted_theoretical_spectrum.peaks.to_numpy,
                                                    self.experimental_spectrum.peaks.to_numpy,
@@ -413,6 +444,9 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
     def handle_search(self):
 
         self.plot_canvas.reset()
+        self.reset_candidate_outputs()
+        self.buttonNextPlot.setEnabled(False)
+        self.buttonPreviousPlot.setEnabled(False)
 
         self.plot_canvas.draw()
 
