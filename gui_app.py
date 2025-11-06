@@ -19,7 +19,7 @@ import numpy as np
 from datetime import datetime
 from dataclasses import dataclass
 
-PYI = True
+PYI = False
 if PYI:
     import pyi_splash
 
