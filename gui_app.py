@@ -239,9 +239,9 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         # Component: (id, getter, setter)
         self.inputMap = {
-            'inputCharge'                    : (self.inputCharge.value, self.inputCharge.setValue),
+            # 'inputCharge'                    : (self.inputCharge.value, self.inputCharge.setValue),
             'inputCandidates'                : (self.inputCandidates.value, self.inputCandidates.setValue),
-            'inputCompounds'                 : (self.inputCompounds.text, self.inputCompounds.setText),
+            # 'inputCompounds'                 : (self.inputCompounds.text, self.inputCompounds.setText),
             'inputMinIntensityExperimental'  : (self.inputMinIntensityExperimental.text, self.inputMinIntensityExperimental.setText),
             'inputMinIntensityTheoretical'   : (self.inputMinIntensityTheoretical.text, self.inputMinIntensityTheoretical.setText),
             'inputPath'                      : (self.inputPath.text, self.inputPath.setText),
@@ -256,7 +256,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         # Initialize settings
         self.settings = QSettings("edemidov.com", "Mass Spec Processing")
-        #self.settings.clear()
+        # self.settings.clear()
         self.load_defaults()
 
     def update_candidate_switcher(self):
