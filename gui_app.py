@@ -1,6 +1,7 @@
 import sys
 
 import matplotlib
+from PyQt6.QtWidgets import QLineEdit
 
 matplotlib.use('qtagg')
 
@@ -215,6 +216,13 @@ class SearchWorker(QObject):
 
         self.finished.emit()
 
+
+@dataclass
+class CompoundLine:
+    formula: str
+    fraction: float
+    charge: int
+
 class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
     def __init__(self, *args, obj=None, **kwargs):
@@ -258,6 +266,13 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.settings = QSettings("edemidov.com", "Mass Spec Processing")
         # self.settings.clear()
         self.load_defaults()
+
+        self.compound_lines = [CompoundLine('HgI3', 1.0, 1)]
+        self.load_compound_lines()
+
+    def load_compound_lines(self):
+        formula_edit = QLineEdit()
+        self.compoundScrollWidget.layout().addWidget(formula_edit, 4, 0)
 
     def update_candidate_switcher(self):
         self.buttonNextPlot.setEnabled(self.plotted_result_idx < len(self.search_results) - 1)
