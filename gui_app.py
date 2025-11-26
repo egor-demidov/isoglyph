@@ -1,7 +1,7 @@
 import sys
 
 import matplotlib
-from PyQt6.QtWidgets import QLineEdit
+from PyQt6.QtWidgets import QLineEdit, QSpinBox
 
 matplotlib.use('qtagg')
 
@@ -268,11 +268,24 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.load_defaults()
 
         self.compound_lines = [CompoundLine('HgI3', 1.0, 1)]
+        self.layout_row_count = 2
         self.load_compound_lines()
 
     def load_compound_lines(self):
         formula_edit = QLineEdit()
-        self.compoundScrollWidget.layout().addWidget(formula_edit, 4, 0)
+        fraction_edit = QLineEdit()
+        charge_edit = QSpinBox()
+
+        self.compoundScrollWidget.layout().removeWidget(self.compundControlWidget)
+
+        self.compoundScrollWidget.layout().addWidget(formula_edit, self.layout_row_count - 1, 0)
+        self.compoundScrollWidget.layout().addWidget(fraction_edit, self.layout_row_count - 1, 1)
+        self.compoundScrollWidget.layout().addWidget(charge_edit, self.layout_row_count - 1, 2)
+
+        self.compoundScrollWidget.layout().addWidget(self.compundControlWidget, self.layout_row_count, 0)
+        self.compoundScrollWidget.layout().setRowStretch(self.layout_row_count, 0)
+        self.compoundScrollWidget.layout().setRowStretch(self.layout_row_count + 1, 1)
+        self.layout_row_count += 1
 
     def update_candidate_switcher(self):
         self.buttonNextPlot.setEnabled(self.plotted_result_idx < len(self.search_results) - 1)
