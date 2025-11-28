@@ -4,7 +4,14 @@ from matchms.filtering import normalize_intensities
 import IsoSpecPy
 from pathlib import Path
 import numpy as np
+from dataclasses import dataclass
 
+
+@dataclass
+class CompoundLine:
+    formula: str | None
+    fraction: float | None
+    charge: int | None
 
 
 def get_theoretical_spectrum(formula: str, charge: float = 1.0, min_rel_intensity: float = 0.0, min_peak_separation: float = 0.0, prob_to_cover: float = 0.9999) -> Spectrum | None:
@@ -62,6 +69,56 @@ def get_theoretical_spectrum(formula: str, charge: float = 1.0, min_rel_intensit
 
     return theoretical_spectrum
 
+
+def get_mixed_theoretical_spectrum(compounds: list[CompoundLine], min_rel_intensity: float = 0.0, min_peak_separation: float = 0.0, prob_to_cover: float = 0.9999) -> Spectrum | None:
+
+    masses = np.array([], dtype=np.float64)
+    probs = np.array([], dtype=np.float64)
+
+    for compound in compounds:
+        # Generate the spectrum
+        sp = IsoSpecPy.IsoTotalProb(formula=compound.formula, prob_to_cover=prob_to_cover)
+
+        # Convert to numpy arrays from cffi buffers
+        theoretical_masses = np.frombuffer(IsoSpecPy.isoFFI.ffi.buffer(sp.masses), dtype=np.float64) / compound.charge
+        theoretical_probs = np.frombuffer(IsoSpecPy.isoFFI.ffi.buffer(sp.probs), dtype=np.float64) * compound.fraction
+
+        masses = np.concatenate((masses, theoretical_masses))
+        probs = np.concatenate((probs, theoretical_probs))
+
+    # Sort the spectrum by mass
+    order = np.argsort(masses)
+    masses = masses[order]
+    probs = probs[order]
+
+    merged_masses = [masses[0]]
+    merged_probs = [probs[0]]
+
+    for i in range(1, len(masses)):
+        dm = masses[i] - merged_masses[-1]
+
+        if dm < min_peak_separation:
+            merged_masses[-1] = (merged_masses[-1] + masses[i]) / 2.0
+            merged_probs[-1] += probs[i]
+        else:
+            merged_masses.append(masses[i])
+            merged_probs.append(probs[i])
+
+    # Generate a formula string for the spectrum
+    if len(compounds) == 1:
+        formula_string = compounds[0].formula
+    else:
+        formula_string = ' + '.join([f'{compound.fraction}*{compound.formula}' for compound in compounds])
+        formula_string = f'[{formula_string}]'
+
+    # Create a matchms Spectrum
+    theoretical_spectrum = Spectrum(np.array(merged_masses), np.array(merged_probs),
+                                    metadata={'id': formula_string, 'precursor_mz': 0.0})
+    theoretical_spectrum = select_by_relative_intensity(theoretical_spectrum, intensity_from=min_rel_intensity,
+                                                        intensity_to=1.0)
+    theoretical_spectrum = normalize_intensities(theoretical_spectrum)
+
+    return theoretical_spectrum
 
 
 def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0) -> Spectrum | None:

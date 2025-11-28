@@ -25,7 +25,7 @@ if PYI:
     import pyi_splash
 
 
-from gui_processing_logic import get_experimental_spectrum, get_theoretical_spectrum, shift_spectrum
+from gui_processing_logic import get_experimental_spectrum, get_mixed_theoretical_spectrum, get_theoretical_spectrum, shift_spectrum, CompoundLine
 
 # Command to package app:
 # pyinstaller --onefile --name "Mass Spec Processing" --noconsole --exclude PyQt5 --splash .\splash.png .\gui_app.py
@@ -33,7 +33,7 @@ from gui_processing_logic import get_experimental_spectrum, get_theoretical_spec
 # pyinstaller --windowed --name "Mass Spec Processing" gui_app.py
 # hdiutil create -volname "Mass Spec Processing" -srcfolder "dist/Mass Spec Processing.app" -ov -format UDZO "dist/Mass Spec Processing.dmg"
 
-VERSION_STRING = '1.5'
+VERSION_STRING = '1.6 (beta)'
 
 class MplCanvas(FigureCanvasQTAgg):
 
@@ -216,13 +216,6 @@ class SearchWorker(QObject):
 
         self.finished.emit()
 
-
-@dataclass
-class CompoundLine:
-    formula: str
-    fraction: float
-    charge: int
-
 class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
     def __init__(self, *args, obj=None, **kwargs):
@@ -243,13 +236,14 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.buttonPreviousPlot.clicked.connect(self.handle_prev_plot)
         self.inputLinear.toggled.connect(self.update_ax_lo_scale)
 
+        self.buttonAddCompound.clicked.connect(self.add_compound_line)
+        self.buttonRemoveCompound.clicked.connect(self.remove_compound_line)
+
         self.plotted_result_idx = 0
 
         # Component: (id, getter, setter)
         self.inputMap = {
-            # 'inputCharge'                    : (self.inputCharge.value, self.inputCharge.setValue),
             'inputCandidates'                : (self.inputCandidates.value, self.inputCandidates.setValue),
-            # 'inputCompounds'                 : (self.inputCompounds.text, self.inputCompounds.setText),
             'inputMinIntensityExperimental'  : (self.inputMinIntensityExperimental.text, self.inputMinIntensityExperimental.setText),
             'inputMinIntensityTheoretical'   : (self.inputMinIntensityTheoretical.text, self.inputMinIntensityTheoretical.setText),
             'inputPath'                      : (self.inputPath.text, self.inputPath.setText),
@@ -259,23 +253,49 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             'inputWindowMin'                 : (self.inputWindowMin.text, self.inputWindowMin.setText),
             'inputWindowMax'                 : (self.inputWindowMax.text, self.inputWindowMax.setText),
             'inputLinear'                    : (self.getScaleSelection, self.setScaleSelection),
-            'searchWindowWidget'             : (self.searchWindowWidget.currentIndex, self.searchWindowWidget.setCurrentIndex)
+            'searchWindowWidget'             : (self.searchWindowWidget.currentIndex, self.searchWindowWidget.setCurrentIndex),
+            'compoundLines'                  : (self.serialize_compound_lines, self.deserialize_compound_lines)
         }
+
+        # Set the default compound if running for the first time
+        self.compound_lines = [CompoundLine('HgI3', 1.0, 1)]
 
         # Initialize settings
         self.settings = QSettings("edemidov.com", "Mass Spec Processing")
         # self.settings.clear()
         self.load_defaults()
 
-        self.compound_lines = [CompoundLine('HgI3', 1.0, 1)]
         self.layout_row_count = 2
         self.load_compound_lines()
 
-    def load_compound_lines(self):
-        formula_edit = QLineEdit()
-        fraction_edit = QLineEdit()
-        charge_edit = QSpinBox()
+    def serialize_compound_lines(self):
+        lst = []
+        for c in self.compound_lines:  # compounds = list of Compound
+            lst.append({
+                "formula": c.formula,
+                "fraction": c.fraction,
+                "charge": c.charge,
+            })
+        return lst
 
+    def deserialize_compound_lines(self, lst: list):
+        self.compound_lines = [CompoundLine(**entry) for entry in lst]
+
+    def parse_compound_data(self):
+        for i in range(len(self.compound_lines)):
+            formula_edit = self.compoundScrollWidget.layout().itemAtPosition(i + 1, 0).widget()
+            fraction_edit = self.compoundScrollWidget.layout().itemAtPosition(i + 1, 1).widget()
+            charge_edit = self.compoundScrollWidget.layout().itemAtPosition(i + 1, 2).widget()
+
+            self.compound_lines[i].formula = formula_edit.text()
+            self.compound_lines[i].fraction = float(fraction_edit.text())
+            self.compound_lines[i].charge = float(charge_edit.text())
+
+
+    def enable_compound_removal_button(self):
+        self.buttonRemoveCompound.setEnabled(self.layout_row_count >= 4)
+
+    def append_compound_line(self, formula_edit, fraction_edit, charge_edit):
         self.compoundScrollWidget.layout().removeWidget(self.compundControlWidget)
 
         self.compoundScrollWidget.layout().addWidget(formula_edit, self.layout_row_count - 1, 0)
@@ -286,6 +306,62 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.compoundScrollWidget.layout().setRowStretch(self.layout_row_count, 0)
         self.compoundScrollWidget.layout().setRowStretch(self.layout_row_count + 1, 1)
         self.layout_row_count += 1
+
+        self.enable_compound_removal_button()
+
+    def pop_compound_line(self):
+        self.compoundScrollWidget.layout().removeWidget(self.compundControlWidget)
+
+        self.layout_row_count -= 1
+
+        for col in range(3):
+            item = self.compoundScrollWidget.layout().itemAtPosition(self.layout_row_count - 1, col)
+            if item is not None:
+                widget = item.widget()
+                self.compoundScrollWidget.layout().removeWidget(widget)
+                if widget:
+                    widget.deleteLater()
+
+        self.compoundScrollWidget.layout().addWidget(self.compundControlWidget, self.layout_row_count, 0)
+        self.compoundScrollWidget.layout().setRowStretch(self.layout_row_count, 0)
+        self.compoundScrollWidget.layout().setRowStretch(self.layout_row_count + 1, 1)
+
+        self.enable_compound_removal_button()
+
+    def load_compound_lines(self):
+        for line, i in zip(self.compound_lines, range(len(self.compound_lines))):
+
+            formula_edit = QLineEdit(line.formula)
+            fraction_edit = QLineEdit(str(line.fraction))
+            charge_edit = QSpinBox(value=line.charge)
+            charge_edit.setMinimum(1)
+            charge_edit.setMaximum(99)
+
+            # if i == len(self.compound_lines) - 1:
+            #     fraction_edit.setEnabled(False)
+
+            self.append_compound_line(formula_edit, fraction_edit, charge_edit)
+
+    def add_compound_line(self):
+        formula_edit = QLineEdit()
+        fraction_edit = QLineEdit()
+        # fraction_edit.setEnabled(False)
+        charge_edit = QSpinBox(value=1)
+        charge_edit.setMinimum(1)
+        charge_edit.setMaximum(99)
+
+        self.compound_lines.append(CompoundLine(formula=None, fraction=None, charge=None))
+
+        # Make the second to last compound fraction editable
+        # self.compoundScrollWidget.layout().itemAtPosition(self.layout_row_count - 2, 1).widget().setEnabled(True)
+
+        self.append_compound_line(formula_edit, fraction_edit, charge_edit)
+
+    def remove_compound_line(self):
+        self.compound_lines.pop()
+
+        self.pop_compound_line()
+
 
     def update_candidate_switcher(self):
         self.buttonNextPlot.setEnabled(self.plotted_result_idx < len(self.search_results) - 1)
@@ -488,7 +564,6 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             search_window_width = float(self.inputWindowWidth.text())
             search_window_min = float(self.inputWindowMin.text())
             search_window_max = float(self.inputWindowMax.text())
-            charge = float(self.inputCharge.text())
             self.n_candidates = int(self.inputCandidates.value())
         except ValueError:
             self.textOutput.append('  ERROR parsing numeric parameters. Aborting...\n')
@@ -497,11 +572,18 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         search_window_absolute = self.searchWindowWidget.currentIndex() == 0
 
         experimental_spectrum_path = Path(self.inputPath.text())
-        compound_to_match = self.inputCompounds.text()
+
+        # Parse components, fractions, and charges from the form
+        try:
+            self.parse_compound_data()
+        except ValueError:
+            self.textOutput.append('  ERROR parsing numeric parameters. Aborting...\n')
+            return
 
         # Generate a theoretical spectrum for every compound that needs to be matched
         try:
-            self.theoretical_spectrum = get_theoretical_spectrum(compound_to_match, min_rel_intensity=min_rel_intensity_theoretical, min_peak_separation=peak_separation, charge=charge)
+            self.theoretical_spectrum = get_mixed_theoretical_spectrum(self.compound_lines, min_rel_intensity=min_rel_intensity_theoretical, min_peak_separation=peak_separation)
+            # self.theoretical_spectrum = get_theoretical_spectrum(self.compound_lines[0].formula, min_rel_intensity=min_rel_intensity_theoretical, min_peak_separation=peak_separation, charge=self.compound_lines[0].charge)
         except ValueError:
             self.textOutput.append('  ERROR parsing chemical formulas. Aborting...\n')
             return
