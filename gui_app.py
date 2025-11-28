@@ -26,6 +26,7 @@ if PYI:
 
 
 from gui_processing_logic import get_experimental_spectrum, get_mixed_theoretical_spectrum, get_theoretical_spectrum, shift_spectrum, CompoundLine
+from excel_writer import write_data_to_excel, SearchResult
 
 # Command to package app:
 # pyinstaller --onefile --name "Mass Spec Processing" --noconsole --exclude PyQt5 --splash .\splash.png .\gui_app.py
@@ -47,7 +48,10 @@ class MplCanvas(FigureCanvasQTAgg):
 
         self.ax_right.set_aspect('equal')
 
-        self.fig.legend(['Experimental', 'Theoretical'])
+        self.fig.legend(['Experimental', 'Theoretical'],
+                                       loc='upper left',
+                                       bbox_to_anchor=(0.60, 1.0),
+                                       bbox_transform=self.fig.transFigure)
 
         # self.axes = fig.add_subplot(111)
         super().__init__(self.fig)
@@ -70,17 +74,6 @@ class MplCanvas(FigureCanvasQTAgg):
         self.ax_hi.set_ylabel('Intensity')
 
         self.fig.tight_layout()
-
-@dataclass
-class SearchResult:
-    shift: float
-    tolerance: float
-    match_count: int
-    cosine_score: float
-    weighted_score: float
-    experimental_gain: float
-    parity_plot_rsq: float
-    area_ratio: float
 
 class SearchWorker(QObject):
 
@@ -492,9 +485,16 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         self.update_ax_lo_scale()
 
-        self.plot_canvas.figure.legend(['Experimental', 'Theoretical'])
+        self.plot_canvas.figure.legend(['Experimental', 'Theoretical'],
+            loc='upper left',
+            bbox_to_anchor=(0.60, 1.0),
+            bbox_transform=self.plot_canvas.figure.transFigure)
 
         self.plot_canvas.draw()
+
+
+        ### TEST THE WRITE FUNCTION ###
+        write_data_to_excel(self.search_results[idx], self.plot_canvas.figure)
 
     def output_results(self, search_results: list[SearchResult]):
 
