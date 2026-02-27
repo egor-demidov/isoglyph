@@ -89,8 +89,14 @@ class SearchWorker(QObject):
                  search_window_max: float,
                  search_window_width: float,
                  tolerance: float,
-                 n_candidates: int
+                 n_candidates: int,
+                 spectrum_type_centroid: bool,
+                 sn_ratio: float,
+                 sg_poly_order: int,
+                 sg_frame_length: int,
+                 centroid_separation: float
             ):
+
         self.theoretical_spectrum = Spectrum(theoretical_spectrum.mz.copy(), theoretical_spectrum.intensities.copy(), metadata=theoretical_spectrum.metadata.copy())
         self.experimental_spectrum = Spectrum(experimental_spectrum.mz.copy(), experimental_spectrum.intensities.copy(), metadata=experimental_spectrum.metadata.copy())
         self.search_window_absolute = search_window_absolute
@@ -99,6 +105,11 @@ class SearchWorker(QObject):
         self.search_window_width = search_window_width
         self.tolerance = tolerance
         self.n_candidates = n_candidates
+
+        self.sn_ratio = sn_ratio
+        self.sg_poly_order = sg_poly_order
+        self.sg_frame_length = sg_frame_length
+        self.centroid_separation = centroid_separation
 
         super().__init__()
 
@@ -247,6 +258,11 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             'inputWindowMax'                 : (self.inputWindowMax.text, self.inputWindowMax.setText),
             'inputLinear'                    : (self.getScaleSelection, self.setScaleSelection),
             'searchWindowWidget'             : (self.searchWindowWidget.currentIndex, self.searchWindowWidget.setCurrentIndex),
+            'spectrumTypeWidget'             : (self.spectrumTypeWidget.currentIndex, self.spectrumTypeWidget.setCurrentIndex),
+            'inputFrameLength'               : (self.inputFrameLength.value, self.inputFrameLength.setValue),
+            'inputPolyOrder'                 : (self.inputPolyOrder.value, self.inputPolyOrder.setValue),
+            'inputSnRatio'                   : (self.inputSnRatio.text, self.inputSnRatio.setText),
+            'inputCentroidSeparation'        : (self.inputCentroidSeparation.text, self.inputCentroidSeparation.setText),
             'compoundLines'                  : (self.serialize_compound_lines, self.deserialize_compound_lines)
         }
 
@@ -455,6 +471,17 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         ref_idx = np.array(ref_idx, dtype=np.int64)
         exp_idx = np.array(exp_idx, dtype=np.int64)
 
+        # Minimum index for ax_lo
+        min_exp_idx_lo_plot = np.searchsorted(self.experimental_spectrum.mz, shifted_theoretical_spectrum.mz[0], side="left")
+        if min(exp_idx) < min_exp_idx_lo_plot:
+            min_exp_idx_lo_plot = min(exp_idx)
+
+        # Maximum index for ax_lo
+        max_exp_idx_lo_plot = np.searchsorted(self.experimental_spectrum.mz, shifted_theoretical_spectrum.mz[-1],
+                                              side="right")
+        if max(exp_idx) > max_exp_idx_lo_plot:
+            max_exp_idx_lo_plot = max(exp_idx)
+
         parity_plot_data = np.zeros((shifted_theoretical_spectrum.intensities.shape[0], 2))
         parity_plot_data[:, 0] = shifted_theoretical_spectrum.intensities
         parity_plot_data[ref_idx, 1] = experimental_gain * self.experimental_spectrum.intensities[exp_idx]
@@ -478,8 +505,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
                      colors='red', alpha=0.5, linewidth=3.0)
         self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
 
-        self.plot_canvas.ax_lo.vlines(self.experimental_spectrum.mz[min(exp_idx):max(exp_idx)+1], [0],
-                     experimental_gain * self.experimental_spectrum.intensities[min(exp_idx):max(exp_idx)+1],
+        self.plot_canvas.ax_lo.vlines(self.experimental_spectrum.mz[min_exp_idx_lo_plot:max_exp_idx_lo_plot+1], [0],
+                     experimental_gain * self.experimental_spectrum.intensities[min_exp_idx_lo_plot:max_exp_idx_lo_plot+1],
                      colors='red', alpha=0.5, linewidth=3.0)
         self.plot_canvas.ax_lo.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
 
@@ -564,12 +591,26 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             search_window_width = float(self.inputWindowWidth.text())
             search_window_min = float(self.inputWindowMin.text())
             search_window_max = float(self.inputWindowMax.text())
+            sn_ratio = float(self.inputSnRatio.text())
+            sg_frame_length = int(self.inputFrameLength.value())
+            sg_poly_order = int(self.inputPolyOrder.value())
+            centroid_separation = float(self.inputCentroidSeparation.text())
             self.n_candidates = int(self.inputCandidates.value())
         except ValueError:
             self.textOutput.append('  ERROR parsing numeric parameters. Aborting...\n')
             return
 
+        # Validate Sav-Gol filter parameters and provide more specific error messages
+        if sg_poly_order >= sg_frame_length:
+            self.textOutput.append('  S.G. frame length must be greater than S.G. polynomial order. Aborting...\n')
+            return
+        if sg_frame_length % 2 == 0:
+            self.textOutput.append('  S.G. frame length must be an odd number. Aborting...\n')
+            return
+
         search_window_absolute = self.searchWindowWidget.currentIndex() == 0
+
+        spectrum_type_centroid = self.spectrumTypeWidget.currentIndex() == 0
 
         experimental_spectrum_path = Path(self.inputPath.text())
 
@@ -590,7 +631,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         # Load the experimental spectrum
         try:
-            self.experimental_spectrum = get_experimental_spectrum(experimental_spectrum_path, min_abs_intensity=min_abs_intensity_experimental)
+            self.experimental_spectrum = get_experimental_spectrum(experimental_spectrum_path, min_abs_intensity=min_abs_intensity_experimental, spectrum_type_centroid=spectrum_type_centroid, sn_ratio=sn_ratio, sg_poly_order=sg_poly_order, sg_frame_length=sg_frame_length, centroid_separation=centroid_separation)
         except FileNotFoundError:
             self.textOutput.append('  ERROR loading experimental spectrum (file not found). Aborting...\n')
             return
@@ -611,7 +652,12 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             search_window_max=search_window_max,
             search_window_width=search_window_width,
             tolerance=tolerance,
-            n_candidates=self.n_candidates
+            n_candidates=self.n_candidates,
+            spectrum_type_centroid=spectrum_type_centroid,
+            sn_ratio=sn_ratio,
+            sg_poly_order=sg_poly_order,
+            sg_frame_length=sg_frame_length,
+            centroid_separation=centroid_separation
         )
         self.worker.moveToThread(self.thread)
         self.thread.started.connect(self.worker.run)

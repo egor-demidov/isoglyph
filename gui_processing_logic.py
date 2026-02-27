@@ -5,6 +5,7 @@ import IsoSpecPy
 from pathlib import Path
 import numpy as np
 from dataclasses import dataclass
+from centroiding import centroid_spectrum
 
 
 @dataclass
@@ -121,7 +122,12 @@ def get_mixed_theoretical_spectrum(compounds: list[CompoundLine], min_rel_intens
     return theoretical_spectrum
 
 
-def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0) -> Spectrum | None:
+def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0,
+                              spectrum_type_centroid: bool = False,
+                              sn_ratio: float = 1.0,
+                              sg_poly_order: int = 3,
+                              sg_frame_length: int = 41,
+                              centroid_separation: float = 0.5) -> Spectrum | None:
     """Loads an experimental spectrum from a file
 
     Parameters
@@ -140,9 +146,16 @@ def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0) -> Spe
     # Read the data from file
     experimental_data = np.loadtxt(path, delimiter='\t', skiprows=0)
 
+    mz = experimental_data[:, 0]
+    signal = experimental_data[:, 1]
+
+
+    # Centroid the spectrum if it is a profile spectrum
+    if not spectrum_type_centroid:
+        mz, signal = centroid_spectrum(mz, signal, sn_ratio=sn_ratio, frame_length=sg_frame_length, poly_order=sg_poly_order, min_sep=centroid_separation)
 
     # Create a matchms Spectrum
-    experimental_spectrum = Spectrum(experimental_data[:, 0], experimental_data[:, 1],
+    experimental_spectrum = Spectrum(mz, signal,
                                      metadata={'id': 'experimental', 'precursor_mz': 0.0})
 
     # Discard peaks below certain relative intensity and normalize
