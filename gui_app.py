@@ -366,7 +366,28 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             shifted_theoretical_spectrum.intensities))
 
         # Export data
-        write_data_to_excel(self.search_results[self.plotted_result_idx], self.plot_canvas.figure, average_mass, self.compound_lines, self.plotted_result_idx+1, len(self.search_results))
+        write_data_to_excel(
+            self.search_results[self.plotted_result_idx],
+            self.plot_canvas.figure,
+            average_mass,
+            self.compound_lines,
+            self.plotted_result_idx+1,
+            len(self.search_results),
+            self.min_rel_intensity_theoretical,
+            self.min_abs_intensity_experimental,
+            self.peak_separation,
+            self.search_window_absolute,
+            self.search_window_min,
+            self.search_window_max,
+            self.search_window_width,
+            self.tolerance,
+            self.spectrum_type_centroid,
+            self.sn_ratio,
+            self.sg_poly_order,
+            self.sg_frame_length,
+            self.centroid_separation,
+            self.experimental_spectrum_path
+        )
 
     def add_compound_line(self):
         formula_edit = QLineEdit()
@@ -599,35 +620,35 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.textOutput.append(f'Processing run started at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n')
 
         try:
-            tolerance = float(self.inputTolerance.text())
-            min_rel_intensity_theoretical = float(self.inputMinIntensityTheoretical.text())
-            min_abs_intensity_experimental = float(self.inputMinIntensityExperimental.text())
-            peak_separation = float(self.inputPeakSeparation.text())
-            search_window_width = float(self.inputWindowWidth.text())
-            search_window_min = float(self.inputWindowMin.text())
-            search_window_max = float(self.inputWindowMax.text())
-            sn_ratio = float(self.inputSnRatio.text())
-            sg_frame_length = int(self.inputFrameLength.value())
-            sg_poly_order = int(self.inputPolyOrder.value())
-            centroid_separation = float(self.inputCentroidSeparation.text())
+            self.tolerance = float(self.inputTolerance.text())
+            self.min_rel_intensity_theoretical = float(self.inputMinIntensityTheoretical.text())
+            self.min_abs_intensity_experimental = float(self.inputMinIntensityExperimental.text())
+            self.peak_separation = float(self.inputPeakSeparation.text())
+            self.search_window_width = float(self.inputWindowWidth.text())
+            self.search_window_min = float(self.inputWindowMin.text())
+            self.search_window_max = float(self.inputWindowMax.text())
+            self.sn_ratio = float(self.inputSnRatio.text())
+            self.sg_frame_length = int(self.inputFrameLength.value())
+            self.sg_poly_order = int(self.inputPolyOrder.value())
+            self.centroid_separation = float(self.inputCentroidSeparation.text())
             self.n_candidates = int(self.inputCandidates.value())
         except ValueError:
             self.textOutput.append('  ERROR parsing numeric parameters. Aborting...\n')
             return
 
         # Validate Sav-Gol filter parameters and provide more specific error messages
-        if sg_poly_order >= sg_frame_length:
+        if self.sg_poly_order >= self.sg_frame_length:
             self.textOutput.append('  S.G. frame length must be greater than S.G. polynomial order. Aborting...\n')
             return
-        if sg_frame_length % 2 == 0:
+        if self.sg_frame_length % 2 == 0:
             self.textOutput.append('  S.G. frame length must be an odd number. Aborting...\n')
             return
 
-        search_window_absolute = self.searchWindowWidget.currentIndex() == 0
+        self.search_window_absolute = self.searchWindowWidget.currentIndex() == 0
 
-        spectrum_type_centroid = self.spectrumTypeWidget.currentIndex() == 0
+        self.spectrum_type_centroid = self.spectrumTypeWidget.currentIndex() == 0
 
-        experimental_spectrum_path = Path(self.inputPath.text())
+        self.experimental_spectrum_path = Path(self.inputPath.text())
 
         # Parse components, fractions, and charges from the form
         try:
@@ -638,7 +659,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         # Generate a theoretical spectrum for every compound that needs to be matched
         try:
-            self.theoretical_spectrum = get_mixed_theoretical_spectrum(self.compound_lines, min_rel_intensity=min_rel_intensity_theoretical, min_peak_separation=peak_separation)
+            self.theoretical_spectrum = get_mixed_theoretical_spectrum(self.compound_lines, min_rel_intensity=self.min_rel_intensity_theoretical, min_peak_separation=self.peak_separation)
             # self.theoretical_spectrum = get_theoretical_spectrum(self.compound_lines[0].formula, min_rel_intensity=min_rel_intensity_theoretical, min_peak_separation=peak_separation, charge=self.compound_lines[0].charge)
         except ValueError:
             self.textOutput.append('  ERROR parsing chemical formulas. Aborting...\n')
@@ -646,7 +667,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         # Load the experimental spectrum
         try:
-            self.experimental_spectrum = get_experimental_spectrum(experimental_spectrum_path, min_abs_intensity=min_abs_intensity_experimental, spectrum_type_centroid=spectrum_type_centroid, sn_ratio=sn_ratio, sg_poly_order=sg_poly_order, sg_frame_length=sg_frame_length, centroid_separation=centroid_separation)
+            self.experimental_spectrum = get_experimental_spectrum(self.experimental_spectrum_path, min_abs_intensity=self.min_abs_intensity_experimental, spectrum_type_centroid=self.spectrum_type_centroid, sn_ratio=self.sn_ratio, sg_poly_order=self.sg_poly_order, sg_frame_length=self.sg_frame_length, centroid_separation=self.centroid_separation)
         except FileNotFoundError:
             self.textOutput.append('  ERROR loading experimental spectrum (file not found). Aborting...\n')
             return
@@ -662,17 +683,17 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.worker = SearchWorker(
             theoretical_spectrum=self.theoretical_spectrum,
             experimental_spectrum=self.experimental_spectrum,
-            search_window_absolute=search_window_absolute,
-            search_window_min=search_window_min,
-            search_window_max=search_window_max,
-            search_window_width=search_window_width,
-            tolerance=tolerance,
+            search_window_absolute=self.search_window_absolute,
+            search_window_min=self.search_window_min,
+            search_window_max=self.search_window_max,
+            search_window_width=self.search_window_width,
+            tolerance=self.tolerance,
             n_candidates=self.n_candidates,
-            spectrum_type_centroid=spectrum_type_centroid,
-            sn_ratio=sn_ratio,
-            sg_poly_order=sg_poly_order,
-            sg_frame_length=sg_frame_length,
-            centroid_separation=centroid_separation
+            spectrum_type_centroid=self.spectrum_type_centroid,
+            sn_ratio=self.sn_ratio,
+            sg_poly_order=self.sg_poly_order,
+            sg_frame_length=self.sg_frame_length,
+            centroid_separation=self.centroid_separation
         )
         self.worker.moveToThread(self.thread)
         self.thread.started.connect(self.worker.run)
