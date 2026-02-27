@@ -11,3 +11,4 @@
 !requirements.txt
 !test_spectra/
 !test_spectra/*.csv
+!test_spectra/*.tsv
