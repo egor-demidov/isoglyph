@@ -238,6 +238,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.buttonRun.clicked.connect(self.handle_search)
         self.buttonNextPlot.clicked.connect(self.handle_next_plot)
         self.buttonPreviousPlot.clicked.connect(self.handle_prev_plot)
+        self.buttonExport.clicked.connect(self.handle_export)
         self.inputLinear.toggled.connect(self.update_ax_lo_scale)
 
         self.buttonAddCompound.clicked.connect(self.add_compound_line)
@@ -350,6 +351,22 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             #     fraction_edit.setEnabled(False)
 
             self.append_compound_line(formula_edit, fraction_edit, charge_edit)
+
+    def handle_export(self):
+
+        ### Args to add to write_data_to_excel():
+        # candidate_ranking
+        # candidate_count
+
+        # Compute average mass
+        shift = self.search_results[self.plotted_result_idx].shift
+        shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
+
+        average_mass = np.dot(shifted_theoretical_spectrum.mz, shifted_theoretical_spectrum.intensities / np.sum(
+            shifted_theoretical_spectrum.intensities))
+
+        # Export data
+        write_data_to_excel(self.search_results[self.plotted_result_idx], self.plot_canvas.figure, average_mass, self.compound_lines, self.plotted_result_idx+1, len(self.search_results))
 
     def add_compound_line(self):
         formula_edit = QLineEdit()
@@ -519,10 +536,6 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         self.plot_canvas.draw()
 
-
-        ### TEST THE WRITE FUNCTION ###
-        write_data_to_excel(self.search_results[idx], self.plot_canvas.figure)
-
     def output_results(self, search_results: list[SearchResult]):
 
         self.search_results = search_results.copy()
@@ -559,6 +572,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.update_candidate_switcher()
 
         self.buttonRun.setEnabled(True)
+        self.buttonExport.setEnabled(True)
         self.progressBar.setValue(0)
         self.progressBar.update()
 
@@ -578,6 +592,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.reset_candidate_outputs()
         self.buttonNextPlot.setEnabled(False)
         self.buttonPreviousPlot.setEnabled(False)
+        self.buttonExport.setEnabled(False)
 
         self.plot_canvas.draw()
 
@@ -670,6 +685,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         # Set the UI to run in progress state
         self.buttonRun.setEnabled(False)
+
 
 if __name__ == "__main__":
     if PYI:

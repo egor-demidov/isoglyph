@@ -506,9 +506,12 @@
          <widget class="QWidget" name="plotControlBar" native="true">
           <layout class="QHBoxLayout" name="horizontalLayout_2">
            <item>
-            <widget class="QPushButton" name="pushButton">
+            <widget class="QPushButton" name="buttonExport">
+             <property name="enabled">
+              <bool>false</bool>
+             </property>
              <property name="text">
-              <string>Data export settings</string>
+              <string>Export selected candidate to .xlsx</string>
              </property>
             </widget>
            </item>
