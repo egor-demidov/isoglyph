@@ -12,3 +12,5 @@
 !test_spectra/
 !test_spectra/*.csv
 !test_spectra/*.tsv
+!hooks/
+!hooks/*.py

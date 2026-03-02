@@ -20,7 +20,7 @@ import numpy as np
 from datetime import datetime
 from dataclasses import dataclass
 
-PYI = True
+PYI = False
 if PYI:
     import pyi_splash
 
@@ -31,7 +31,7 @@ from excel_writer import write_data_to_excel, SearchResult
 # Command to package app:
 # pyinstaller --onefile --name "Mass Spec Processing" --noconsole --exclude PyQt5 --splash .\splash.png .\gui_app.py
 # on Mac:
-# pyinstaller --windowed --name "Mass Spec Processing" gui_app.py
+# pyinstaller --windowed --name "Mass Spec Processing" --additional-hooks-dir=hooks gui_app.py
 # hdiutil create -volname "Mass Spec Processing" -srcfolder "dist/Mass Spec Processing.app" -ov -format UDZO "dist/Mass Spec Processing.dmg"
 
 VERSION_STRING = '1.6'
