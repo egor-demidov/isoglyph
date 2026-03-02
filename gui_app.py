@@ -1,7 +1,7 @@
 import sys
 
 import matplotlib
-from PyQt6.QtWidgets import QLineEdit, QSpinBox
+from PyQt6.QtWidgets import QLineEdit, QSpinBox, QFileDialog, QMessageBox
 
 matplotlib.use('qtagg')
 
@@ -20,7 +20,7 @@ import numpy as np
 from datetime import datetime
 from dataclasses import dataclass
 
-PYI = False
+PYI = True
 if PYI:
     import pyi_splash
 
@@ -34,7 +34,7 @@ from excel_writer import write_data_to_excel, SearchResult
 # pyinstaller --windowed --name "Mass Spec Processing" gui_app.py
 # hdiutil create -volname "Mass Spec Processing" -srcfolder "dist/Mass Spec Processing.app" -ov -format UDZO "dist/Mass Spec Processing.dmg"
 
-VERSION_STRING = '1.6 (beta)'
+VERSION_STRING = '1.6'
 
 class MplCanvas(FigureCanvasQTAgg):
 
@@ -352,7 +352,33 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
             self.append_compound_line(formula_edit, fraction_edit, charge_edit)
 
+    def ask_save_xlsx(self, parent=None):
+        input_path = Path(self.inputPath.text())
+        default_path = Path.cwd() / input_path.parent / input_path.stem
+        default_path = default_path.with_name(default_path.stem + '_processed.xlsx')
+
+        filename, selected_filter = QFileDialog.getSaveFileName(
+            parent,
+            "Save Excel File",
+            str(default_path),
+            "Excel Files (*.xlsx);;All Files (*)"
+        )
+
+        if not filename:
+            return None  # user cancelled
+
+        # Ensure .xlsx extension
+        if not filename.lower().endswith(".xlsx"):
+            filename += ".xlsx"
+
+        return filename
+
     def handle_export(self):
+
+        filename = self.ask_save_xlsx(self)
+
+        if not filename:
+            return
 
         ### Args to add to write_data_to_excel():
         # candidate_ranking
@@ -366,7 +392,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             shifted_theoretical_spectrum.intensities))
 
         # Export data
-        write_data_to_excel(
+        result = write_data_to_excel(
             self.search_results[self.plotted_result_idx],
             self.plot_canvas.figure,
             average_mass,
@@ -386,8 +412,20 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.sg_poly_order,
             self.sg_frame_length,
             self.centroid_separation,
-            self.experimental_spectrum_path
+            self.experimental_spectrum_path,
+            self.theoretical_spectrum,
+            self.matched_theoretical_spectrum,
+            self.matched_experimental_spectrum,
+            filename
         )
+
+        if not result:
+            QMessageBox.critical(
+                self,
+                "Export Failed",
+                "Could not save the Excel file.\n\nCheck file permissions."
+            )
+
 
     def add_compound_line(self):
         formula_edit = QLineEdit()
@@ -506,8 +544,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
                 ref_idx.append(matching_pairs_scores[i, 0])
                 exp_idx.append(matching_pairs_scores[i, 1])
 
-        ref_idx = np.array(ref_idx, dtype=np.int64)
-        exp_idx = np.array(exp_idx, dtype=np.int64)
+        ref_idx = np.array(sorted(ref_idx), dtype=np.int64)
+        exp_idx = np.array(sorted(exp_idx), dtype=np.int64)
 
         # Minimum index for ax_lo
         min_exp_idx_lo_plot = np.searchsorted(self.experimental_spectrum.mz, shifted_theoretical_spectrum.mz[0], side="left")
@@ -537,6 +575,10 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         self.plot_canvas.ax_right.plot([0, max_value], [0, max_value], '--k')
         self.plot_canvas.ax_right.plot(parity_plot_data[:, 0], parity_plot_data[:, 1], 'ok')
+
+        # Generate spectra only with matched peaks
+        self.matched_theoretical_spectrum = Spectrum(self.theoretical_spectrum.mz[ref_idx], self.theoretical_spectrum.intensities[ref_idx])
+        self.matched_experimental_spectrum = Spectrum(self.experimental_spectrum.mz[exp_idx], self.experimental_spectrum.intensities[exp_idx])
 
         self.plot_canvas.ax_hi.vlines(self.experimental_spectrum.mz[exp_idx], [0],
                      experimental_gain * self.experimental_spectrum.intensities[exp_idx],
