@@ -3,7 +3,42 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 
-def centroid_spectrum(mz, signal, sn_ratio, frame_length, poly_order, min_sep):
+def centroid_spectrum_iterative(mz, signal, sn_ratio, frame_length, poly_order, peak_width, spacing_difference):
+
+    spec = oms.MSSpectrum()
+    spec.set_peaks((mz, signal))
+
+    # Filter the spectrum
+    sg = oms.SavitzkyGolayFilter()
+    sg_par = sg.getParameters()
+    sg_par.setValue("frame_length", frame_length)
+    sg_par.setValue("polynomial_order", poly_order)
+    sg.setParameters(sg_par)
+
+    smoothed_spec = oms.MSSpectrum(spec)
+
+    sg.filter(smoothed_spec)
+
+    centroid_spec = oms.MSSpectrum()
+
+    pp = oms.PeakPickerIterative()
+
+    # Set the parameters
+    params = pp.getParameters()
+    params.setValue("signal_to_noise_", sn_ratio)
+    params.setValue("peak_width", peak_width)
+    params.setValue("spacing_difference", spacing_difference)
+    params.setValue("check_width_internally", "true")
+
+    pp.setParameters(params)
+
+    pp.pick(smoothed_spec, centroid_spec)
+
+    mz, inten = centroid_spec.get_peaks()
+    return mz, inten
+
+
+def centroid_spectrum_hi_res(mz, signal, sn_ratio, frame_length, poly_order, min_sep):
 
     spec = oms.MSSpectrum()
     spec.set_peaks((mz, signal))
@@ -59,7 +94,7 @@ if __name__ == '__main__':
     mz = data[:, 0]
     signal = data[:, 1]
 
-    mz_cent, signal_cent = centroid_spectrum(mz, signal, 1.0, 41, 3, 0.5)
+    mz_cent, signal_cent = centroid_spectrum_hi_res(mz, signal, 1.0, 41, 3, 0.5)
 
     centroid_spec = oms.MSSpectrum()
     centroid_spec.set_peaks((mz_cent, signal_cent))

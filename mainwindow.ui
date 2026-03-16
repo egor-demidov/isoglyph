@@ -224,8 +224,8 @@
                      <rect>
                       <x>0</x>
                       <y>0</y>
-                      <width>527</width>
-                      <height>113</height>
+                      <width>513</width>
+                      <height>81</height>
                      </rect>
                     </property>
                     <property name="sizePolicy">
@@ -368,7 +368,7 @@
                     </sizepolicy>
                    </property>
                    <property name="currentIndex">
-                    <number>0</number>
+                    <number>1</number>
                    </property>
                    <widget class="QWidget" name="tabCentroid">
                     <attribute name="title">
@@ -394,20 +394,6 @@
                      <string>Profile spectrum</string>
                     </attribute>
                     <layout class="QFormLayout" name="formLayout_4">
-                     <item row="0" column="0">
-                      <widget class="QLabel" name="label_6">
-                       <property name="text">
-                        <string>Signal to noise ratio</string>
-                       </property>
-                      </widget>
-                     </item>
-                     <item row="0" column="1">
-                      <widget class="QLineEdit" name="inputSnRatio">
-                       <property name="text">
-                        <string>1.0</string>
-                       </property>
-                      </widget>
-                     </item>
                      <item row="1" column="0">
                       <widget class="QLabel" name="label_26">
                        <property name="text">
@@ -455,20 +441,92 @@
                       </widget>
                      </item>
                      <item row="3" column="0">
-                      <widget class="QLabel" name="label_29">
+                      <widget class="QLabel" name="label_6">
                        <property name="text">
-                        <string>Peak separation, amu</string>
+                        <string>Signal to noise ratio</string>
                        </property>
                       </widget>
                      </item>
                      <item row="3" column="1">
-                      <widget class="QLineEdit" name="inputCentroidSeparation">
+                      <widget class="QLineEdit" name="inputSnRatio">
                        <property name="text">
-                        <string>0.5</string>
+                        <string>1.0</string>
                        </property>
                       </widget>
                      </item>
                      <item row="4" column="0" colspan="2">
+                      <widget class="QTabWidget" name="centroidingAlgorithmWidget">
+                       <property name="tabPosition">
+                        <enum>QTabWidget::TabPosition::North</enum>
+                       </property>
+                       <property name="tabShape">
+                        <enum>QTabWidget::TabShape::Rounded</enum>
+                       </property>
+                       <property name="currentIndex">
+                        <number>1</number>
+                       </property>
+                       <property name="elideMode">
+                        <enum>Qt::TextElideMode::ElideNone</enum>
+                       </property>
+                       <widget class="QWidget" name="tabHiResAlgorithm">
+                        <attribute name="title">
+                         <string>HiRes</string>
+                        </attribute>
+                        <layout class="QFormLayout" name="formLayout_5">
+                         <item row="0" column="0">
+                          <widget class="QLabel" name="label_29">
+                           <property name="text">
+                            <string>Peak separation, amu</string>
+                           </property>
+                          </widget>
+                         </item>
+                         <item row="0" column="1">
+                          <widget class="QLineEdit" name="inputCentroidSeparation">
+                           <property name="text">
+                            <string>0.5</string>
+                           </property>
+                          </widget>
+                         </item>
+                        </layout>
+                       </widget>
+                       <widget class="QWidget" name="tabIterativeAlgorithm">
+                        <attribute name="title">
+                         <string>Iterative</string>
+                        </attribute>
+                        <layout class="QFormLayout" name="formLayout_6">
+                         <item row="0" column="0">
+                          <widget class="QLabel" name="label_30">
+                           <property name="text">
+                            <string>Peak width, amu</string>
+                           </property>
+                          </widget>
+                         </item>
+                         <item row="0" column="1">
+                          <widget class="QLineEdit" name="inputCentroidPeakWidth">
+                           <property name="text">
+                            <string>1.0</string>
+                           </property>
+                          </widget>
+                         </item>
+                         <item row="1" column="0">
+                          <widget class="QLabel" name="label_31">
+                           <property name="text">
+                            <string>Spacing difference, amu</string>
+                           </property>
+                          </widget>
+                         </item>
+                         <item row="1" column="1">
+                          <widget class="QLineEdit" name="inputCentroidSpacingDifference">
+                           <property name="text">
+                            <string>1.5</string>
+                           </property>
+                          </widget>
+                         </item>
+                        </layout>
+                       </widget>
+                      </widget>
+                     </item>
+                     <item row="5" column="0" colspan="2">
                       <widget class="QPushButton" name="buttonPreviewCentroided">
                        <property name="text">
                         <string>Preview centroided spectrum</string>

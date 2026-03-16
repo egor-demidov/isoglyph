@@ -5,7 +5,7 @@ import IsoSpecPy
 from pathlib import Path
 import numpy as np
 from dataclasses import dataclass
-from centroiding import centroid_spectrum
+from centroiding import centroid_spectrum_hi_res, centroid_spectrum_iterative
 
 
 @dataclass
@@ -124,10 +124,14 @@ def get_mixed_theoretical_spectrum(compounds: list[CompoundLine], min_rel_intens
 
 def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0,
                               spectrum_type_centroid: bool = False,
+                              centroiding_algorithm_hires: bool = False,
                               sn_ratio: float = 1.0,
                               sg_poly_order: int = 3,
                               sg_frame_length: int = 41,
-                              centroid_separation: float = 0.5) -> tuple[Spectrum | None, Spectrum | None]:
+                              centroid_separation: float = 0.5,
+                              peak_width: float = 1.0,
+                              spacing_difference: float = 1.5) -> tuple[Spectrum | None, Spectrum | None]:
+
     """Loads an experimental spectrum from a file
 
     Parameters
@@ -155,9 +159,14 @@ def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0,
     if not spectrum_type_centroid:
         profile_mz = mz.copy()
         profile_signal = signal.copy()
-        mz, signal = centroid_spectrum(mz, signal, sn_ratio=sn_ratio, frame_length=sg_frame_length, poly_order=sg_poly_order, min_sep=centroid_separation)
+
+        if centroiding_algorithm_hires:
+            mz, signal = centroid_spectrum_hi_res(mz, signal, sn_ratio=sn_ratio, frame_length=sg_frame_length, poly_order=sg_poly_order, min_sep=centroid_separation)
+        else:
+            mz, signal = centroid_spectrum_iterative(mz, signal, sn_ratio=sn_ratio, frame_length=sg_frame_length, poly_order=sg_poly_order, peak_width=peak_width, spacing_difference=spacing_difference)
+
         profile_signal = profile_signal / np.max(profile_signal) * np.max(signal)
-        profile_spectrum = Spectrum(profile_mz, profile_signal)
+        profile_spectrum = Spectrum(profile_mz, profile_signal, metadata={'id': 'experimental', 'precursor_mz': 0.0})
 
     # Create a matchms Spectrum
     experimental_spectrum = Spectrum(mz, signal,

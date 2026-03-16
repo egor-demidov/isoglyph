@@ -267,10 +267,13 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             'inputLinear'                    : (self.getScaleSelection, self.setScaleSelection),
             'searchWindowWidget'             : (self.searchWindowWidget.currentIndex, self.searchWindowWidget.setCurrentIndex),
             'spectrumTypeWidget'             : (self.spectrumTypeWidget.currentIndex, self.spectrumTypeWidget.setCurrentIndex),
+            'centroidingAlgorithmWidget'     : (self.centroidingAlgorithmWidget.currentIndex, self.centroidingAlgorithmWidget.setCurrentIndex),
             'inputFrameLength'               : (self.inputFrameLength.value, self.inputFrameLength.setValue),
             'inputPolyOrder'                 : (self.inputPolyOrder.value, self.inputPolyOrder.setValue),
             'inputSnRatio'                   : (self.inputSnRatio.text, self.inputSnRatio.setText),
             'inputCentroidSeparation'        : (self.inputCentroidSeparation.text, self.inputCentroidSeparation.setText),
+            'inputCentroidPeakWidth'         : (self.inputCentroidPeakWidth.text, self.inputCentroidPeakWidth.setText),
+            'inputCentroidSpacingDifference' : (self.inputCentroidSpacingDifference.text, self.inputCentroidSpacingDifference.setText),
             'compoundLines'                  : (self.serialize_compound_lines, self.deserialize_compound_lines)
         }
 
@@ -389,17 +392,21 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             sg_frame_length = int(self.inputFrameLength.value())
             sg_poly_order = int(self.inputPolyOrder.value())
             centroid_separation = float(self.inputCentroidSeparation.text())
+            centroid_peak_width = float(self.inputCentroidPeakWidth.text())
+            centroid_spacing_difference = float(self.inputCentroidSpacingDifference.text())
         except ValueError:
             self.textOutput.append('  ERROR parsing numeric parameters. Aborting...\n')
             return
+
+        centroiding_hi_res = self.centroidingAlgorithmWidget.currentIndex() == 0
 
         # Load the experimental spectrum
         try:
             experimental_spectrum, profile_spectrum = get_experimental_spectrum(
                 experimental_spectrum_path, min_abs_intensity=0.0,
-                spectrum_type_centroid=False, sn_ratio=sn_ratio,
+                spectrum_type_centroid=False, centroiding_algorithm_hires=centroiding_hi_res, sn_ratio=sn_ratio,
                 sg_poly_order=sg_poly_order, sg_frame_length=sg_frame_length,
-                centroid_separation=centroid_separation)
+                centroid_separation=centroid_separation, peak_width=centroid_peak_width, spacing_difference=centroid_spacing_difference)
         except FileNotFoundError:
             self.textOutput.append('  ERROR loading experimental spectrum (file not found). Aborting...\n')
             return
@@ -628,8 +635,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.plot_canvas.ax_right.plot(parity_plot_data[:, 0], parity_plot_data[:, 1], 'ok')
 
         # Generate spectra only with matched peaks
-        self.matched_theoretical_spectrum = Spectrum(self.theoretical_spectrum.mz[ref_idx], self.theoretical_spectrum.intensities[ref_idx])
-        self.matched_experimental_spectrum = Spectrum(self.experimental_spectrum.mz[exp_idx], self.experimental_spectrum.intensities[exp_idx])
+        self.matched_theoretical_spectrum = Spectrum(self.theoretical_spectrum.mz[ref_idx], self.theoretical_spectrum.intensities[ref_idx], metadata={'id': 'experimental', 'precursor_mz': 0.0})
+        self.matched_experimental_spectrum = Spectrum(self.experimental_spectrum.mz[exp_idx], self.experimental_spectrum.intensities[exp_idx], metadata={'id': 'experimental', 'precursor_mz': 0.0})
 
         self.plot_canvas.ax_hi.vlines(self.experimental_spectrum.mz[exp_idx], [0],
                      experimental_gain * self.experimental_spectrum.intensities[exp_idx],
@@ -732,6 +739,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.sg_frame_length = int(self.inputFrameLength.value())
             self.sg_poly_order = int(self.inputPolyOrder.value())
             self.centroid_separation = float(self.inputCentroidSeparation.text())
+            self.centroid_peak_width = float(self.inputCentroidPeakWidth.text())
+            self.centroid_spacing_difference = float(self.inputCentroidSpacingDifference.text())
             self.n_candidates = int(self.inputCandidates.value())
         except ValueError:
             self.textOutput.append('  ERROR parsing numeric parameters. Aborting...\n')
@@ -748,6 +757,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.search_window_absolute = self.searchWindowWidget.currentIndex() == 0
 
         self.spectrum_type_centroid = self.spectrumTypeWidget.currentIndex() == 0
+
+        self.centroiding_hi_res = self.centroidingAlgorithmWidget.currentIndex() == 0
 
         self.experimental_spectrum_path = Path(self.inputPath.text())
 
@@ -768,7 +779,18 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         # Load the experimental spectrum
         try:
-            self.experimental_spectrum, self.profile_spectrum = get_experimental_spectrum(self.experimental_spectrum_path, min_abs_intensity=self.min_abs_intensity_experimental, spectrum_type_centroid=self.spectrum_type_centroid, sn_ratio=self.sn_ratio, sg_poly_order=self.sg_poly_order, sg_frame_length=self.sg_frame_length, centroid_separation=self.centroid_separation)
+            self.experimental_spectrum, self.profile_spectrum = get_experimental_spectrum(
+                self.experimental_spectrum_path,
+                min_abs_intensity=self.min_abs_intensity_experimental,
+                spectrum_type_centroid=self.spectrum_type_centroid,
+                centroiding_algorithm_hires=self.centroiding_hi_res,
+                sn_ratio=self.sn_ratio,
+                sg_poly_order=self.sg_poly_order,
+                sg_frame_length=self.sg_frame_length,
+                centroid_separation=self.centroid_separation,
+                peak_width=self.centroid_peak_width,
+                spacing_difference=self.centroid_spacing_difference
+            )
         except FileNotFoundError:
             self.textOutput.append('  ERROR loading experimental spectrum (file not found). Aborting...\n')
             return
