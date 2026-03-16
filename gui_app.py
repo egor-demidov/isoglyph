@@ -558,6 +558,19 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         if max(exp_idx) > max_exp_idx_lo_plot:
             max_exp_idx_lo_plot = max(exp_idx)
 
+        if self.profile_spectrum:
+            # Minimum profile index for ax_lo
+            min_profile_exp_idx_lo_plot = np.searchsorted(self.profile_spectrum.mz, shifted_theoretical_spectrum.mz[0],
+                                                  side="left")
+            # if min(exp_idx) < min_profile_exp_idx_lo_plot:
+            #     min_profile_exp_idx_lo_plot = min(exp_idx)
+
+            # Maximum profile index for ax_lo
+            max_profile_exp_idx_lo_plot = np.searchsorted(self.profile_spectrum.mz, shifted_theoretical_spectrum.mz[-1],
+                                                  side="right")
+            # if max(exp_idx) > max_profile_exp_idx_lo_plot:
+            #     max_profile_exp_idx_lo_plot = max(exp_idx)
+
         parity_plot_data = np.zeros((shifted_theoretical_spectrum.intensities.shape[0], 2))
         parity_plot_data[:, 0] = shifted_theoretical_spectrum.intensities
         parity_plot_data[ref_idx, 1] = experimental_gain * self.experimental_spectrum.intensities[exp_idx]
@@ -584,6 +597,12 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
                      experimental_gain * self.experimental_spectrum.intensities[exp_idx],
                      colors='red', alpha=0.5, linewidth=3.0)
         self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
+
+
+        # Plot profile on ax_lo, if available
+        if self.profile_spectrum:
+            self.plot_canvas.ax_lo.plot(self.profile_spectrum.mz[min_profile_exp_idx_lo_plot:max_profile_exp_idx_lo_plot+1],
+                                        experimental_gain * self.profile_spectrum.intensities[min_profile_exp_idx_lo_plot:max_profile_exp_idx_lo_plot+1], '-k')
 
         self.plot_canvas.ax_lo.vlines(self.experimental_spectrum.mz[min_exp_idx_lo_plot:max_exp_idx_lo_plot+1], [0],
                      experimental_gain * self.experimental_spectrum.intensities[min_exp_idx_lo_plot:max_exp_idx_lo_plot+1],
@@ -709,7 +728,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         # Load the experimental spectrum
         try:
-            self.experimental_spectrum = get_experimental_spectrum(self.experimental_spectrum_path, min_abs_intensity=self.min_abs_intensity_experimental, spectrum_type_centroid=self.spectrum_type_centroid, sn_ratio=self.sn_ratio, sg_poly_order=self.sg_poly_order, sg_frame_length=self.sg_frame_length, centroid_separation=self.centroid_separation)
+            self.experimental_spectrum, self.profile_spectrum = get_experimental_spectrum(self.experimental_spectrum_path, min_abs_intensity=self.min_abs_intensity_experimental, spectrum_type_centroid=self.spectrum_type_centroid, sn_ratio=self.sn_ratio, sg_poly_order=self.sg_poly_order, sg_frame_length=self.sg_frame_length, centroid_separation=self.centroid_separation)
         except FileNotFoundError:
             self.textOutput.append('  ERROR loading experimental spectrum (file not found). Aborting...\n')
             return

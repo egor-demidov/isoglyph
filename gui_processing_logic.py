@@ -127,7 +127,7 @@ def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0,
                               sn_ratio: float = 1.0,
                               sg_poly_order: int = 3,
                               sg_frame_length: int = 41,
-                              centroid_separation: float = 0.5) -> Spectrum | None:
+                              centroid_separation: float = 0.5) -> tuple[Spectrum | None, Spectrum | None]:
     """Loads an experimental spectrum from a file
 
     Parameters
@@ -149,10 +149,15 @@ def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0,
     mz = experimental_data[:, 0]
     signal = experimental_data[:, 1]
 
+    profile_spectrum = None
 
     # Centroid the spectrum if it is a profile spectrum
     if not spectrum_type_centroid:
+        profile_mz = mz.copy()
+        profile_signal = signal.copy()
         mz, signal = centroid_spectrum(mz, signal, sn_ratio=sn_ratio, frame_length=sg_frame_length, poly_order=sg_poly_order, min_sep=centroid_separation)
+        profile_signal = profile_signal / np.max(profile_signal) * np.max(signal)
+        profile_spectrum = Spectrum(profile_mz, profile_signal)
 
     # Create a matchms Spectrum
     experimental_spectrum = Spectrum(mz, signal,
@@ -161,7 +166,7 @@ def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0,
     # Discard peaks below certain relative intensity and normalize
     experimental_spectrum = select_by_intensity(experimental_spectrum, intensity_from=min_abs_intensity, intensity_to=float('inf'))
 
-    return experimental_spectrum
+    return experimental_spectrum, profile_spectrum
 
 
 def shift_spectrum(in_spectrum: Spectrum, shift: float) -> Spectrum:
