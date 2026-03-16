@@ -20,6 +20,8 @@ import numpy as np
 from datetime import datetime
 from dataclasses import dataclass
 
+from CentroidedPlotDialog import CentroidedPlotDialog
+
 PYI = False
 if PYI:
     import pyi_splash
@@ -33,6 +35,10 @@ from excel_writer import write_data_to_excel, SearchResult
 # on Mac:
 # pyinstaller --windowed --name "Mass Spec Processing" --additional-hooks-dir=hooks gui_app.py
 # hdiutil create -volname "Mass Spec Processing" -srcfolder "dist/Mass Spec Processing.app" -ov -format UDZO "dist/Mass Spec Processing.dmg"
+
+
+# TO RUN WITH MEANINGFUL ERROR MESSAGES ON WINDOWS:
+# python -X faulthandler .\gui_app.py
 
 VERSION_STRING = '1.6'
 
@@ -240,6 +246,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.buttonPreviousPlot.clicked.connect(self.handle_prev_plot)
         self.buttonExport.clicked.connect(self.handle_export)
         self.inputLinear.toggled.connect(self.update_ax_lo_scale)
+        self.buttonPreviewCentroided.clicked.connect(self.handle_preview_centroided_spectrum)
 
         self.buttonAddCompound.clicked.connect(self.add_compound_line)
         self.buttonRemoveCompound.clicked.connect(self.remove_compound_line)
@@ -372,6 +379,37 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             filename += ".xlsx"
 
         return filename
+
+    def handle_preview_centroided_spectrum(self):
+
+        experimental_spectrum_path = Path(self.inputPath.text())
+
+        try:
+            sn_ratio = float(self.inputSnRatio.text())
+            sg_frame_length = int(self.inputFrameLength.value())
+            sg_poly_order = int(self.inputPolyOrder.value())
+            centroid_separation = float(self.inputCentroidSeparation.text())
+        except ValueError:
+            self.textOutput.append('  ERROR parsing numeric parameters. Aborting...\n')
+            return
+
+        # Load the experimental spectrum
+        try:
+            experimental_spectrum, profile_spectrum = get_experimental_spectrum(
+                experimental_spectrum_path, min_abs_intensity=0.0,
+                spectrum_type_centroid=False, sn_ratio=sn_ratio,
+                sg_poly_order=sg_poly_order, sg_frame_length=sg_frame_length,
+                centroid_separation=centroid_separation)
+        except FileNotFoundError:
+            self.textOutput.append('  ERROR loading experimental spectrum (file not found). Aborting...\n')
+            return
+        except ValueError:
+            self.textOutput.append('  ERROR loading experimental spectrum (parsing numeric values). Aborting...\n')
+            return
+
+        plot_dialog = CentroidedPlotDialog(experimental_spectrum, profile_spectrum, self)
+        plot_dialog.exec()
+
 
     def handle_export(self):
 
@@ -655,6 +693,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         self.buttonRun.setEnabled(True)
         self.buttonExport.setEnabled(True)
+        self.buttonPreviewCentroided.setEnabled(True)
         self.progressBar.setValue(0)
         self.progressBar.update()
 
@@ -675,6 +714,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.buttonNextPlot.setEnabled(False)
         self.buttonPreviousPlot.setEnabled(False)
         self.buttonExport.setEnabled(False)
+        self.buttonPreviousPlot.setEnabled(False)
 
         self.plot_canvas.draw()
 

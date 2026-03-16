@@ -441,7 +441,7 @@ class Ui_MainWindow(object):
         self.inputWindowWidth.setText(_translate("MainWindow", "1.0"))
         self.searchWindowWidget.setTabText(self.searchWindowWidget.indexOf(self.tabWidth), _translate("MainWindow", "Search window width"))
         self.label_25.setText(_translate("MainWindow", "Fraction"))
-        self.label_24.setText(_translate("MainWindow", "Compund"))
+        self.label_24.setText(_translate("MainWindow", "Compound"))
         self.label_2.setText(_translate("MainWindow", "Charge"))
         self.buttonAddCompound.setText(_translate("MainWindow", "+"))
         self.buttonRemoveCompound.setText(_translate("MainWindow", "–"))
