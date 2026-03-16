@@ -42,10 +42,13 @@ def write_data_to_excel(result: SearchResult,
                         search_window_width: float,
                         tolerance: float,
                         spectrum_type_centroid: bool,
+                        centroiding_hi_res: bool,
                         sn_ratio: float,
                         sg_poly_order: int,
                         sg_frame_length: int,
                         centroid_separation: float,
+                        centroid_peak_width: float,
+                        centroid_spacing_difference: float,
                         experimental_spectrum_path: Path,
                         theoretical_spectrum: Spectrum,
                         matched_theoretical_spectrum: Spectrum,
@@ -116,15 +119,30 @@ def write_data_to_excel(result: SearchResult,
                 worksheet.write(f'B{general_inputs_offset + window_type_offset + 11}', sg_frame_length)
                 worksheet.write(f'A{general_inputs_offset + window_type_offset + 12}', 'S.G. polynomial order')
                 worksheet.write(f'B{general_inputs_offset + window_type_offset + 12}', sg_poly_order)
-                worksheet.write(f'A{general_inputs_offset + window_type_offset + 13}', 'Peak separation, amu')
-                worksheet.write(f'B{general_inputs_offset + window_type_offset + 13}', centroid_separation, number_fmt)
+                worksheet.write(f'A{general_inputs_offset + window_type_offset + 13}', 'Centroiding algorithm')
+                algorithm = 'hi-res' if centroiding_hi_res else 'iterative'
+                worksheet.write(f'B{general_inputs_offset + window_type_offset + 13}', algorithm)
+
+                if centroiding_hi_res:
+                    worksheet.write(f'A{general_inputs_offset + window_type_offset + 14}', 'Peak separation, amu')
+                    worksheet.write(f'B{general_inputs_offset + window_type_offset + 14}', centroid_separation, number_fmt)
+                else:
+                    worksheet.write(f'A{general_inputs_offset + window_type_offset + 14}', 'Peak width, amu')
+                    worksheet.write(f'B{general_inputs_offset + window_type_offset + 14}', centroid_peak_width,
+                                    number_fmt)
+                    worksheet.write(f'A{general_inputs_offset + window_type_offset + 15}', 'Spacing difference, amu')
+                    worksheet.write(f'B{general_inputs_offset + window_type_offset + 15}', centroid_spacing_difference,
+                                    number_fmt)
 
             # Write compound lines
-            compound_lines_offset = 10
+            compound_lines_offset = 11
             if search_window_absolute:
                 compound_lines_offset += 1
             if not spectrum_type_centroid:
-                compound_lines_offset += 4
+                if not centroiding_hi_res:
+                    compound_lines_offset += 5
+                else:
+                    compound_lines_offset += 4
             worksheet.merge_range(f'A{compound_lines_offset + 1}:C{compound_lines_offset + 1}',
                                   f'Matched compound mixture', bold_center)
             worksheet.write(f'A{compound_lines_offset + 2}', 'Compound')

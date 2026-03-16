@@ -40,7 +40,7 @@ from excel_writer import write_data_to_excel, SearchResult
 # TO RUN WITH MEANINGFUL ERROR MESSAGES ON WINDOWS:
 # python -X faulthandler .\gui_app.py
 
-VERSION_STRING = '1.6'
+VERSION_STRING = '1.7'
 
 class MplCanvas(FigureCanvasQTAgg):
 
@@ -453,10 +453,13 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.search_window_width,
             self.tolerance,
             self.spectrum_type_centroid,
+            self.centroiding_hi_res,
             self.sn_ratio,
             self.sg_poly_order,
             self.sg_frame_length,
             self.centroid_separation,
+            self.centroid_peak_width,
+            self.centroid_spacing_difference,
             self.experimental_spectrum_path,
             self.theoretical_spectrum,
             self.matched_theoretical_spectrum,
