@@ -3,6 +3,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 from dataclasses import dataclass
+from deconvolution import Match
 from gui_processing_logic import CompoundLine
 from pathlib import Path
 from matchms import Spectrum
@@ -18,6 +19,7 @@ class SearchResult:
     experimental_gain: float
     parity_plot_rsq: float
     area_ratio: float
+    match: Match
 
 
 def write_spectrum(worksheet, col1, col2, spectrum, bold, number_fmt):
@@ -27,6 +29,7 @@ def write_spectrum(worksheet, col1, col2, spectrum, bold, number_fmt):
         worksheet.write(f'{col1}{3 + i}', spectrum.mz[i], number_fmt)
         worksheet.write(f'{col2}{3 + i}', spectrum.intensities[i], number_fmt)
 
+# TODO: include solved mixture in excel output
 def write_data_to_excel(result: SearchResult,
                         fig: Figure,
                         average_mass: float,

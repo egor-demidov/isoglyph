@@ -19,6 +19,8 @@ from matchms import Spectrum
 import numpy as np
 from datetime import datetime
 from dataclasses import dataclass
+from deconvolution import mix_spectra, Match, solve_for_fraction
+from deconvolution import Spectrum as dc_Spectrum
 
 from CentroidedPlotDialog import CentroidedPlotDialog
 
@@ -54,10 +56,10 @@ class MplCanvas(FigureCanvasQTAgg):
 
         self.ax_right.set_aspect('equal')
 
-        self.fig.legend(['Experimental', 'Theoretical'],
-                                       loc='upper left',
-                                       bbox_to_anchor=(0.60, 1.0),
-                                       bbox_transform=self.fig.transFigure)
+        # self.fig.legend(['Experimental', 'Theoretical'],
+        #                                loc='upper left',
+        #                                bbox_to_anchor=(0.60, 1.0),
+        #                                bbox_transform=self.fig.transFigure)
 
         # self.axes = fig.add_subplot(111)
         super().__init__(self.fig)
@@ -80,11 +82,13 @@ class MplCanvas(FigureCanvasQTAgg):
         self.ax_hi.set_ylabel('Intensity')
 
         self.fig.tight_layout()
+        for leg in self.fig.legends:
+            leg.remove()
 
 class SearchWorker(QObject):
 
     finished = pyqtSignal()
-    transmit_result = pyqtSignal(list)  # Takes a list of SearchResult instances
+    transmit_result = pyqtSignal(dict)  # Takes a list of SearchResult instances
     progress = pyqtSignal(int)
 
     def __init__(self,
@@ -100,7 +104,12 @@ class SearchWorker(QObject):
                  sn_ratio: float,
                  sg_poly_order: int,
                  sg_frame_length: int,
-                 centroid_separation: float
+                 centroid_separation: float,
+                 # Mixture solver parameters
+                 find_mixture_mode: bool,
+                 compound_a_spectrum: Spectrum,
+                 compound_b_spectrum: Spectrum,
+                 compound_a_fraction: float
             ):
 
         self.theoretical_spectrum = Spectrum(theoretical_spectrum.mz.copy(), theoretical_spectrum.intensities.copy(), metadata=theoretical_spectrum.metadata.copy())
@@ -117,19 +126,28 @@ class SearchWorker(QObject):
         self.sg_frame_length = sg_frame_length
         self.centroid_separation = centroid_separation
 
+        # Mixture solver parameters
+        self.find_mixture_mode = find_mixture_mode
+        self.compound_a_spectrum = compound_a_spectrum
+        self.compound_b_spectrum = compound_b_spectrum
+        self.compound_a_fraction = compound_a_fraction
+
         super().__init__()
 
-    def run(self):
+    def search_for_match(self, theoretical_spectrum: Spectrum):
         if self.search_window_absolute:
-            shifts = np.arange(self.search_window_min - self.theoretical_spectrum.mz[0],
-                               self.search_window_max - self.theoretical_spectrum.mz[0] + self.tolerance, self.tolerance)
+            shifts = np.arange(self.search_window_min - theoretical_spectrum.mz[0],
+                               self.search_window_max - theoretical_spectrum.mz[0] + self.tolerance,
+                               self.tolerance)
         else:
-            shifts = np.arange(-self.search_window_width / 2.0, self.search_window_width / 2.0 + self.tolerance, self.tolerance)
+            shifts = np.arange(-self.search_window_width / 2.0, self.search_window_width / 2.0 + self.tolerance,
+                               self.tolerance)
         cosine_scores = np.zeros(shifts.shape)
         match_counts = np.zeros(shifts.shape, dtype=np.int64)
         experimental_gains = np.zeros(shifts.shape)
         area_ratios = np.zeros(shifts.shape)
         rsqs = np.zeros(shifts.shape)
+        matches = [None] * shifts.shape[0]
 
         progress_update_period = int(len(shifts) / 100)
 
@@ -138,7 +156,7 @@ class SearchWorker(QObject):
             if progress_update_period > 0 and i % progress_update_period == 0:
                 self.progress.emit(int(i / progress_update_period))
 
-            shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
+            shifted_theoretical_spectrum = shift_spectrum(theoretical_spectrum, shift)
             # result = similarity_object.pair(experimental_spectrum, shifted_theoretical_spectrum)
             matching_pairs_scores = collect_peak_pairs(shifted_theoretical_spectrum.peaks.to_numpy,
                                                        self.experimental_spectrum.peaks.to_numpy,
@@ -175,8 +193,9 @@ class SearchWorker(QObject):
                                     np.linalg.norm(shifted_theoretical_spectrum.intensities[ref_idx]) /
                                     np.linalg.norm(self.experimental_spectrum.intensities[exp_idx]))
 
-                gain = np.sum(self.experimental_spectrum.intensities[exp_idx] * shifted_theoretical_spectrum.intensities[
-                    ref_idx]) / np.sum(self.experimental_spectrum.intensities[exp_idx] ** 2.0)
+                gain = np.sum(
+                    self.experimental_spectrum.intensities[exp_idx] * shifted_theoretical_spectrum.intensities[
+                        ref_idx]) / np.sum(self.experimental_spectrum.intensities[exp_idx] ** 2.0)
 
                 experimental_gains[i] = gain
 
@@ -198,11 +217,13 @@ class SearchWorker(QObject):
 
                 rsqs[i] = parity_plot_rsq
 
+                matches[i] = Match(ref_idx, exp_idx)
+
                 # if area_ratios[i] < 0.5:
                 #     area_ratios[i] = 0.0
 
         weighted_scores = cosine_scores * area_ratios ** 3.0 * rsqs * (
-                    np.asarray(match_counts, dtype=np.float64) / float(len(self.theoretical_spectrum.mz))) ** 3.0
+                np.asarray(match_counts, dtype=np.float64) / float(len(theoretical_spectrum.mz))) ** 3.0
 
         top_candidate_indices = np.argsort(weighted_scores)[::-1][:self.n_candidates]
 
@@ -217,12 +238,59 @@ class SearchWorker(QObject):
                 weighted_score=weighted_scores[i],
                 experimental_gain=experimental_gains[i],
                 parity_plot_rsq=rsqs[i],
-                area_ratio=area_ratios[i]
+                area_ratio=area_ratios[i],
+                match=matches[i]
             ))
 
-        self.transmit_result.emit(
-            top_candidates.copy()
-        )
+        return top_candidates
+
+    def run(self):
+        if self.find_mixture_mode:
+            top_candidates = self.search_for_match(self.theoretical_spectrum)
+        else:
+            compound_a = dc_Spectrum.from_matchms_spectrum(
+                self.compound_a_spectrum)
+            compound_b = dc_Spectrum.from_matchms_spectrum(
+                self.compound_b_spectrum)
+
+            # Align
+            comp_a_mz = compound_a.mz.copy()
+            compound_a.extend_mz(compound_b.mz, self.tolerance)
+            compound_b.extend_mz(comp_a_mz, self.tolerance)
+
+            MAX_RUNS = 5
+            REL_TOLERANCE = 0.001
+            ABS_TOLERANCE = 0.01
+
+            for i in range(MAX_RUNS):
+                mixture = mix_spectra(compound_a, compound_b, self.compound_a_fraction, self.tolerance)
+                top_candidates = self.search_for_match(mixture.to_matchms_spectrum())
+                top_match = top_candidates[0].match
+
+                # TODO: make sure matched experimental peaks, peaks in compound A and peaks in compound B are all aligned and buffers are the same sizes
+                # TODO: maybe add missing peaks in exp spectrum with zero intensities?
+
+                sorted_exp_idx = np.sort(top_match.experimental_idx)
+
+                # Matched experimental peaks
+                matched_exp = dc_Spectrum(self.experimental_spectrum.mz[sorted_exp_idx],
+                                          self.experimental_spectrum.intensities[sorted_exp_idx])
+
+                new_compound_a_fraction, c_best, info = solve_for_fraction(compound_a, compound_b, matched_exp, self.compound_a_fraction, self.tolerance, max_iter=50)
+
+                delta = np.abs(self.compound_a_fraction - new_compound_a_fraction)
+                rel_delta = delta / new_compound_a_fraction
+
+                self.compound_a_fraction = new_compound_a_fraction
+
+                if delta <= ABS_TOLERANCE or rel_delta <= REL_TOLERANCE:
+                    break
+
+
+        self.transmit_result.emit({
+            'top_candidates': top_candidates,
+            'compound_a_fraction': self.compound_a_fraction
+        })
 
         self.finished.emit()
 
@@ -274,6 +342,15 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             'inputCentroidSeparation'        : (self.inputCentroidSeparation.text, self.inputCentroidSeparation.setText),
             'inputCentroidPeakWidth'         : (self.inputCentroidPeakWidth.text, self.inputCentroidPeakWidth.setText),
             'inputCentroidSpacingDifference' : (self.inputCentroidSpacingDifference.text, self.inputCentroidSpacingDifference.setText),
+
+            # Parameters for mixture search / mixture solver
+            'mixtureModeWidget'              : (self.mixtureModeWidget.currentIndex, self.mixtureModeWidget.setCurrentIndex),
+            'inputFormulaCompoundA'          : (self.inputFormulaCompoundA.text, self.inputFormulaCompoundA.setText),
+            'inputFormulaCompoundB'          : (self.inputFormulaCompoundB.text, self.inputFormulaCompoundB.setText),
+            'inputFractionCompoundA'         : (self.inputFractionCompoundA.text, self.inputFractionCompoundA.setText),
+            'inputFractionCompoundB'         : (self.inputFractionCompoundB.text, self.inputFractionCompoundB.setText),
+            'inputChargeCompoundA'           : (self.inputChargeCompoundA.value, self.inputChargeCompoundA.setValue),
+            'inputChargeCompoundB'           : (self.inputChargeCompoundB.value, self.inputChargeCompoundB.setValue),
             'compoundLines'                  : (self.serialize_compound_lines, self.deserialize_compound_lines)
         }
 
@@ -562,7 +639,26 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         tolerance = self.search_results[idx].tolerance
         experimental_gain = self.search_results[idx].experimental_gain
 
-        shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
+        if self.find_mixture_mode:
+            shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
+        else:
+            shifted_compound_a_spectrum = dc_Spectrum.from_matchms_spectrum(shift_spectrum(self.compound_a_spectrum, shift))
+            shifted_compound_b_spectrum = dc_Spectrum.from_matchms_spectrum(shift_spectrum(self.compound_b_spectrum, shift))
+            # Align
+            comp_a_mz = shifted_compound_a_spectrum.mz.copy()
+            shifted_compound_a_spectrum.extend_mz(shifted_compound_b_spectrum.mz, self.tolerance)
+            shifted_compound_b_spectrum.extend_mz(comp_a_mz, self.tolerance)
+            # Mix
+            shifted_theoretical_spectrum = mix_spectra(shifted_compound_a_spectrum,
+                                                       shifted_compound_b_spectrum,
+                                                       self.compound_a_fraction, self.tolerance).to_matchms_spectrum()
+
+            # Scale
+            shifted_compound_a_spectrum.intensity *= self.compound_a_fraction
+            shifted_compound_b_spectrum.intensity *= (1.0 - self.compound_a_fraction)
+            # Convert to matchms
+            shifted_compound_a_spectrum = shifted_compound_a_spectrum.to_matchms_spectrum()
+            shifted_compound_b_spectrum = shifted_compound_b_spectrum.to_matchms_spectrum()
 
         average_mass = np.dot(shifted_theoretical_spectrum.mz, shifted_theoretical_spectrum.intensities / np.sum(shifted_theoretical_spectrum.intensities))
 
@@ -644,7 +740,13 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.plot_canvas.ax_hi.vlines(self.experimental_spectrum.mz[exp_idx], [0],
                      experimental_gain * self.experimental_spectrum.intensities[exp_idx],
                      colors='red', alpha=0.5, linewidth=3.0)
-        self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
+        if self.find_mixture_mode:
+            self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
+        else:
+            self.plot_canvas.ax_hi.vlines(shifted_compound_a_spectrum.mz, [0],
+                                          shifted_compound_a_spectrum.intensities, colors='blue')
+            self.plot_canvas.ax_hi.vlines(shifted_compound_a_spectrum.mz, shifted_compound_a_spectrum.intensities,
+                                          shifted_compound_b_spectrum.intensities + shifted_compound_a_spectrum.intensities, colors='cyan')
 
 
         # Plot profile on ax_lo, if available
@@ -655,20 +757,38 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.plot_canvas.ax_lo.vlines(self.experimental_spectrum.mz[min_exp_idx_lo_plot:max_exp_idx_lo_plot+1], [0],
                      experimental_gain * self.experimental_spectrum.intensities[min_exp_idx_lo_plot:max_exp_idx_lo_plot+1],
                      colors='red', alpha=0.5, linewidth=3.0)
-        self.plot_canvas.ax_lo.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
+
+        if self.find_mixture_mode:
+            self.plot_canvas.ax_lo.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
+        else:
+            self.plot_canvas.ax_lo.vlines(shifted_compound_a_spectrum.mz, [0],
+                                          shifted_compound_a_spectrum.intensities, colors='blue')
+            self.plot_canvas.ax_lo.vlines(shifted_compound_a_spectrum.mz, shifted_compound_a_spectrum.intensities,
+                                          shifted_compound_b_spectrum.intensities + shifted_compound_a_spectrum.intensities,
+                                          colors='cyan')
 
         self.update_ax_lo_scale()
 
-        self.plot_canvas.figure.legend(['Experimental', 'Theoretical'],
+        if self.find_mixture_mode:
+            legend_entries = ['Experimental', 'Theoretical']
+        else:
+            legend_entries = ['Experimental', 'Theoretical (compound #1)', 'Theoretical (compound #2)']
+
+        self.plot_canvas.figure.legend(legend_entries,
             loc='upper left',
             bbox_to_anchor=(0.60, 1.0),
             bbox_transform=self.plot_canvas.figure.transFigure)
 
         self.plot_canvas.draw()
 
-    def output_results(self, search_results: list[SearchResult]):
+    def output_results(self, results_dict: dict[str, list[SearchResult] | float]):
 
-        self.search_results = search_results.copy()
+        search_results = results_dict['top_candidates']
+        self.search_results = results_dict['top_candidates'].copy()
+
+        self.compound_a_fraction = results_dict['compound_a_fraction']
+        self.inputFractionCompoundA.setText(f'{self.compound_a_fraction:.03f}')
+        self.inputFractionCompoundA.update()
 
         for idx in range(len(search_results)):
 
@@ -681,13 +801,32 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             parity_plot_rsq = search_results[idx].parity_plot_rsq
             area_ratio = search_results[idx].area_ratio
 
-            shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
+            if self.find_mixture_mode:
+                shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
+                compound_label = self.theoretical_spectrum.get('id')
+            else:
+                shifted_compound_a_spectrum = dc_Spectrum.from_matchms_spectrum(
+                    shift_spectrum(self.compound_a_spectrum, shift))
+                shifted_compound_b_spectrum = dc_Spectrum.from_matchms_spectrum(
+                    shift_spectrum(self.compound_b_spectrum, shift))
+                # Align
+                comp_a_mz = shifted_compound_a_spectrum.mz.copy()
+                shifted_compound_a_spectrum.extend_mz(shifted_compound_b_spectrum.mz, self.tolerance)
+                shifted_compound_b_spectrum.extend_mz(comp_a_mz, self.tolerance)
+                # Mix
+                shifted_theoretical_spectrum = mix_spectra(shifted_compound_a_spectrum,
+                                                           shifted_compound_b_spectrum,
+                                                           self.compound_a_fraction,
+                                                           self.tolerance).to_matchms_spectrum()
 
-            self.textOutput.append(10 * '-' + ' ' + self.theoretical_spectrum.get('id') + f' candidate {idx+1} / {self.n_candidates} ' + 10 * '-')
+                compound_label = f'{self.compound_a_fraction:.03f}*{self.compound_a_formula} + {(1.0 - self.compound_a_fraction):.03f}*{self.compound_b_formula}'
+
+
+            self.textOutput.append(10 * '-' + ' ' + compound_label + f' candidate {idx+1} / {self.n_candidates} ' + 10 * '-')
 
             self.textOutput.append(f'  Cosine score [c]: {cosine_score:.03e}')
             self.textOutput.append(
-                f'  Matched peaks [n / N]: {match_count} / {len(self.theoretical_spectrum.mz)}')
+                f'  Matched peaks [n / N]: {match_count} / {len(shifted_theoretical_spectrum.mz)}')
             self.textOutput.append(f'  Area ratio [a / A]: {area_ratio:.03e}')
             self.textOutput.append(f'  Parity plot R^2: {parity_plot_rsq:.03f}')
             self.textOutput.append(f'  Weighted score [c * R^2 * (a / A)^3 * (n / N)^3]: {weighted_score:.03e}')
@@ -745,6 +884,12 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.centroid_peak_width = float(self.inputCentroidPeakWidth.text())
             self.centroid_spacing_difference = float(self.inputCentroidSpacingDifference.text())
             self.n_candidates = int(self.inputCandidates.value())
+
+            # Parameters for mixture solver
+            self.compound_a_fraction = float(self.inputFractionCompoundA.text())
+            self.compound_a_charge = int(self.inputChargeCompoundA.text())
+            self.compound_b_charge = int(self.inputChargeCompoundB.value())
+
         except ValueError:
             self.textOutput.append('  ERROR parsing numeric parameters. Aborting...\n')
             return
@@ -758,12 +903,15 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             return
 
         self.search_window_absolute = self.searchWindowWidget.currentIndex() == 0
-
         self.spectrum_type_centroid = self.spectrumTypeWidget.currentIndex() == 0
-
         self.centroiding_hi_res = self.centroidingAlgorithmWidget.currentIndex() == 0
+        self.find_mixture_mode = self.mixtureModeWidget.currentIndex() == 0
 
         self.experimental_spectrum_path = Path(self.inputPath.text())
+
+        # Parameters for mixture solver
+        self.compound_a_formula = self.inputFormulaCompoundA.text()
+        self.compound_b_formula = self.inputFormulaCompoundB.text()
 
         # Parse components, fractions, and charges from the form
         try:
@@ -775,6 +923,12 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         # Generate a theoretical spectrum for every compound that needs to be matched
         try:
             self.theoretical_spectrum = get_mixed_theoretical_spectrum(self.compound_lines, min_rel_intensity=self.min_rel_intensity_theoretical, min_peak_separation=self.peak_separation)
+            self.compound_a_spectrum = get_theoretical_spectrum(self.compound_a_formula, self.compound_a_charge,
+                                                                min_rel_intensity=self.min_rel_intensity_theoretical,
+                                                                min_peak_separation=self.peak_separation)
+            self.compound_b_spectrum = get_theoretical_spectrum(self.compound_b_formula, self.compound_b_charge,
+                                                                min_rel_intensity=self.min_rel_intensity_theoretical,
+                                                                min_peak_separation=self.peak_separation)
             # self.theoretical_spectrum = get_theoretical_spectrum(self.compound_lines[0].formula, min_rel_intensity=min_rel_intensity_theoretical, min_peak_separation=peak_separation, charge=self.compound_lines[0].charge)
         except ValueError:
             self.textOutput.append('  ERROR parsing chemical formulas. Aborting...\n')
@@ -819,7 +973,12 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             sn_ratio=self.sn_ratio,
             sg_poly_order=self.sg_poly_order,
             sg_frame_length=self.sg_frame_length,
-            centroid_separation=self.centroid_separation
+            centroid_separation=self.centroid_separation,
+            # Mixture solver parameters
+            find_mixture_mode=self.find_mixture_mode,
+            compound_a_spectrum=self.compound_a_spectrum,
+            compound_b_spectrum=self.compound_b_spectrum,
+            compound_a_fraction=self.compound_a_fraction
         )
         self.worker.moveToThread(self.thread)
         self.thread.started.connect(self.worker.run)
