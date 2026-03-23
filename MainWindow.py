@@ -249,7 +249,7 @@ class Ui_MainWindow(object):
         self.compoundSelectionArea.setWidgetResizable(True)
         self.compoundSelectionArea.setObjectName("compoundSelectionArea")
         self.compoundScrollWidget = QtWidgets.QWidget()
-        self.compoundScrollWidget.setGeometry(QtCore.QRect(0, 0, 545, 81))
+        self.compoundScrollWidget.setGeometry(QtCore.QRect(0, 0, 562, 81))
         sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred, QtWidgets.QSizePolicy.Policy.Expanding)
         sizePolicy.setHorizontalStretch(0)
         sizePolicy.setVerticalStretch(0)

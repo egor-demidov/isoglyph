@@ -267,6 +267,11 @@ class SearchWorker(QObject):
                 top_candidates = self.search_for_match(mixture.to_matchms_spectrum())
                 top_match = top_candidates[0].match
 
+                # N matched peaks in each compound
+                matched_peaks_compound_a = 0
+                matched_peaks_compound_b = 0
+                # for match in
+
                 # TODO: make sure matched experimental peaks, peaks in compound A and peaks in compound B are all aligned and buffers are the same sizes
                 # TODO: maybe add missing peaks in exp spectrum with zero intensities?
 
@@ -513,12 +518,20 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         average_mass = np.dot(shifted_theoretical_spectrum.mz, shifted_theoretical_spectrum.intensities / np.sum(
             shifted_theoretical_spectrum.intensities))
 
+        if self.find_mixture_mode:
+            compound_lines = self.compound_lines
+        else:
+            compound_lines = [
+                CompoundLine(self.compound_a_formula, self.compound_a_fraction, self.compound_a_charge),
+                CompoundLine(self.compound_b_formula, 1.0 - self.compound_a_fraction, self.compound_b_charge)
+            ]
+
         # Export data
         result = write_data_to_excel(
             self.search_results[self.plotted_result_idx],
             self.plot_canvas.figure,
             average_mass,
-            self.compound_lines,
+            compound_lines,
             self.plotted_result_idx+1,
             len(self.search_results),
             self.min_rel_intensity_theoretical,
@@ -541,7 +554,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.theoretical_spectrum,
             self.matched_theoretical_spectrum,
             self.matched_experimental_spectrum,
-            filename
+            filename,
+            self.find_mixture_mode
         )
 
         if not result:
@@ -900,6 +914,11 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             return
         if self.sg_frame_length % 2 == 0:
             self.textOutput.append('  S.G. frame length must be an odd number. Aborting...\n')
+            return
+
+        # Validate compound A fraction
+        if self.compound_a_fraction < 0.0 or self.compound_a_fraction > 1.0:
+            self.textOutput.append('  Compound A fraction must be between 0 and 1. Aborting...\n')
             return
 
         self.search_window_absolute = self.searchWindowWidget.currentIndex() == 0

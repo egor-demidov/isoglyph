@@ -56,7 +56,9 @@ def write_data_to_excel(result: SearchResult,
                         theoretical_spectrum: Spectrum,
                         matched_theoretical_spectrum: Spectrum,
                         matched_experimental_spectrum: Spectrum,
-                        filename: str
+                        filename: str,
+                        # Mixture solver parameters
+                        find_mixture_mode: bool
                     ):
 
     try:
@@ -146,8 +148,14 @@ def write_data_to_excel(result: SearchResult,
                     compound_lines_offset += 5
                 else:
                     compound_lines_offset += 4
-            worksheet.merge_range(f'A{compound_lines_offset + 1}:C{compound_lines_offset + 1}',
-                                  f'Matched compound mixture', bold_center)
+            if find_mixture_mode:
+                worksheet.merge_range(f'A{compound_lines_offset + 1}:C{compound_lines_offset + 1}',
+                                      f'Matched compound mixture', bold_center)
+            else:
+                # Write mixture solver data
+                worksheet.merge_range(f'A{compound_lines_offset + 1}:C{compound_lines_offset + 1}',
+                                      f'Solved compound mixture', bold_center)
+
             worksheet.write(f'A{compound_lines_offset + 2}', 'Compound')
             worksheet.write(f'B{compound_lines_offset + 2}', 'Fraction')
             worksheet.write(f'C{compound_lines_offset + 2}', 'Charge')
