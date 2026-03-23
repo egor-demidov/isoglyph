@@ -43,7 +43,7 @@ from excel_writer import write_data_to_excel, SearchResult
 # TO RUN WITH MEANINGFUL ERROR MESSAGES ON WINDOWS:
 # python -X faulthandler .\gui_app.py
 
-VERSION_STRING = '1.7'
+VERSION_STRING = '1.8'
 
 class MplCanvas(FigureCanvasQTAgg):
 
