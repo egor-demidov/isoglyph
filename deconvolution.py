@@ -47,10 +47,13 @@ class PeakSource(Enum):
     A = 1
     B = 2
     BOTH = 3
+    NA = 4
 
 
 class MixedSpectrum(Spectrum):
-    def __init__(self, mz: npt.NDArray[np.floating], intensity: npt.NDArray[np.floating], sources: list[PeakSource]):
+    def __init__(self, mz: npt.NDArray[np.floating],
+                 intensity: npt.NDArray[np.floating],
+                 sources: list[tuple[PeakSource, list, list]]):
         super().__init__(mz, intensity)
         self.sources = sources
 
@@ -59,7 +62,9 @@ class MixedSpectrum(Spectrum):
 
 
 class Match:
-    def __init__(self, theoretical_idx: npt.NDArray[np.integer], experimental_idx: npt.NDArray[np.integer]):
+    def __init__(self, theoretical_idx: npt.NDArray[np.integer],
+                 experimental_idx: npt.NDArray[np.integer],
+                 sources: list[tuple[PeakSource, list, list]]):
         if len(theoretical_idx) != len(experimental_idx):
             raise ValueError(
                 f'Shape mismatch: theoretical_idx.shape={theoretical_idx.shape}, experimental_idx.shape={experimental_idx.shape}'
@@ -67,6 +72,7 @@ class Match:
 
         self.theoretical_idx = theoretical_idx
         self.experimental_idx = experimental_idx
+        self.sources = sources
 
     def __str__(self):
         return f'n:\t{len(self.theoretical_idx)}\nreference:\n\t{self.theoretical_idx}\nexperimental:\n\t{self.experimental_idx}'
@@ -102,26 +108,37 @@ def mix_spectra(compound_a: Spectrum, compound_b: Spectrum, x_a: float, mz_toler
     concat_mz = np.concatenate([compound_a.mz, compound_b.mz])
     concat_intensity = np.concatenate([compound_a.intensity * x_a, compound_b.intensity * (1.0 - x_a)])
     concat_sources = np.concatenate([
-        np.array([PeakSource.A] * len(compound_a.mz)),
-        np.array([PeakSource.B] * len(compound_b.mz))
+        np.array([(PeakSource.A, i) for i in range(len(compound_a.mz))]),
+        np.array([(PeakSource.B, i) for i in range(len(compound_b.mz))])
     ])
     # Sort my mz
     mz_order = np.argsort(concat_mz)
     concat_mz = concat_mz[mz_order]
     concat_intensity = concat_intensity[mz_order]
+    concat_sources = concat_sources[mz_order]
     # Merge overlapping peaks
     mix_mz = [concat_mz[0]]
     mix_intensity = [concat_intensity[0]]
-    mix_sources = [concat_sources[0]]
+    if concat_sources[0][0] == PeakSource.A:
+        mix_sources = [([concat_sources[0][1]], [])]
+    else:
+        mix_sources = [([], [concat_sources[0][1]])]
+
     for i in range(1, len(concat_mz)):
         if abs(concat_mz[i] - concat_mz[i - 1]) < mz_tolerance:
             mix_mz[-1] = (concat_mz[i] + mix_mz[-1]) / 2.0
             mix_intensity[-1] += concat_intensity[i]
-            mix_sources[-1] = PeakSource.BOTH
+            if concat_sources[i][0] == PeakSource.A:
+                mix_sources[-1][0].append(concat_sources[i][1])
+            elif concat_sources[i][0] == PeakSource.B:
+                mix_sources[-1][1].append(concat_sources[i][1])
         else:
             mix_mz.append(concat_mz[i])
             mix_intensity.append(concat_intensity[i])
-            mix_sources.append(concat_sources[i])
+            if concat_sources[i][0] == PeakSource.A:
+                mix_sources.append(([concat_sources[i][1]], []))
+            elif concat_sources[i][0] == PeakSource.B:
+                mix_sources.append(([], [concat_sources[i][1]]))
 
     return MixedSpectrum(mz=np.array(mix_mz), intensity=np.array(mix_intensity), sources=mix_sources)
 

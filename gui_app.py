@@ -19,8 +19,9 @@ from matchms import Spectrum
 import numpy as np
 from datetime import datetime
 from dataclasses import dataclass
-from deconvolution import mix_spectra, Match, solve_for_fraction
+from deconvolution import mix_spectra, Match, solve_for_fraction, PeakSource
 from deconvolution import Spectrum as dc_Spectrum
+from deconvolution import MixedSpectrum as dc_MixedSpectrum
 
 from CentroidedPlotDialog import CentroidedPlotDialog
 
@@ -131,10 +132,14 @@ class SearchWorker(QObject):
         self.compound_a_spectrum = compound_a_spectrum
         self.compound_b_spectrum = compound_b_spectrum
         self.compound_a_fraction = compound_a_fraction
+        # self.mixed_theoretical_spectrum = mix_spectra(
+        #     dc_Spectrum.from_matchms_spectrum(compound_a_spectrum),
+        #     dc_Spectrum.from_matchms_spectrum(compound_b_spectrum),
+        #     compound_a_fraction, tolerance)
 
         super().__init__()
 
-    def search_for_match(self, theoretical_spectrum: Spectrum):
+    def search_for_match(self, theoretical_spectrum: Spectrum, dc_theoretical_spectrum: dc_MixedSpectrum):
         if self.search_window_absolute:
             shifts = np.arange(self.search_window_min - theoretical_spectrum.mz[0],
                                self.search_window_max - theoretical_spectrum.mz[0] + self.tolerance,
@@ -217,7 +222,11 @@ class SearchWorker(QObject):
 
                 rsqs[i] = parity_plot_rsq
 
-                matches[i] = Match(ref_idx, exp_idx)
+                if self.find_mixture_mode:
+                    peak_sources = [(PeakSource.NA, None, None)] * len(ref_idx)
+                else:
+                    peak_sources = [dc_theoretical_spectrum.sources[j] for j in ref_idx]
+                matches[i] = Match(ref_idx, exp_idx, peak_sources)
 
                 # if area_ratios[i] < 0.5:
                 #     area_ratios[i] = 0.0
@@ -246,17 +255,17 @@ class SearchWorker(QObject):
 
     def run(self):
         if self.find_mixture_mode:
-            top_candidates = self.search_for_match(self.theoretical_spectrum)
+            top_candidates = self.search_for_match(self.theoretical_spectrum, None)
         else:
             compound_a = dc_Spectrum.from_matchms_spectrum(
                 self.compound_a_spectrum)
             compound_b = dc_Spectrum.from_matchms_spectrum(
                 self.compound_b_spectrum)
 
-            # Align
-            comp_a_mz = compound_a.mz.copy()
-            compound_a.extend_mz(compound_b.mz, self.tolerance)
-            compound_b.extend_mz(comp_a_mz, self.tolerance)
+            # # Align
+            # comp_a_mz = compound_a.mz.copy()
+            # compound_a.extend_mz(compound_b.mz, self.tolerance)
+            # compound_b.extend_mz(comp_a_mz, self.tolerance)
 
             MAX_RUNS = 5
             REL_TOLERANCE = 0.001
@@ -264,13 +273,27 @@ class SearchWorker(QObject):
 
             for i in range(MAX_RUNS):
                 mixture = mix_spectra(compound_a, compound_b, self.compound_a_fraction, self.tolerance)
-                top_candidates = self.search_for_match(mixture.to_matchms_spectrum())
+                top_candidates = self.search_for_match(mixture.to_matchms_spectrum(), mixture)
                 top_match = top_candidates[0].match
 
                 # N matched peaks in each compound
-                matched_peaks_compound_a = 0
-                matched_peaks_compound_b = 0
-                # for match in
+                matched_peaks_compound_a = np.zeros(len(compound_a.mz), dtype=bool)
+                matched_peaks_compound_b = np.zeros(len(compound_b.mz), dtype=bool)
+                for idxs1, idxs2 in top_match.sources:
+                    for j in idxs1:
+                        matched_peaks_compound_a[j] = True
+                    for j in idxs2:
+                        matched_peaks_compound_b[j] = True
+
+                compound_a_matched_only = dc_Spectrum(compound_a.mz[matched_peaks_compound_a].copy(),
+                                                      compound_a.intensity[matched_peaks_compound_a].copy())
+                compound_b_matched_only = dc_Spectrum(compound_b.mz[matched_peaks_compound_b].copy(),
+                                                      compound_b.intensity[matched_peaks_compound_b].copy())
+
+                # compound_a_matched_only = dc_Spectrum(compound_a.mz,
+                #                                       compound_a.intensity)
+                # compound_b_matched_only = dc_Spectrum(compound_b.mz,
+                #                                       compound_b.intensity)
 
                 # TODO: make sure matched experimental peaks, peaks in compound A and peaks in compound B are all aligned and buffers are the same sizes
                 # TODO: maybe add missing peaks in exp spectrum with zero intensities?
@@ -281,7 +304,11 @@ class SearchWorker(QObject):
                 matched_exp = dc_Spectrum(self.experimental_spectrum.mz[sorted_exp_idx],
                                           self.experimental_spectrum.intensities[sorted_exp_idx])
 
-                new_compound_a_fraction, c_best, info = solve_for_fraction(compound_a, compound_b, matched_exp, self.compound_a_fraction, self.tolerance, max_iter=50)
+                # Align
+                compound_a_matched_only.extend_mz(matched_exp.mz, self.tolerance)
+                compound_b_matched_only.extend_mz(matched_exp.mz, self.tolerance)
+
+                new_compound_a_fraction, c_best, info = solve_for_fraction(compound_a_matched_only, compound_b_matched_only, matched_exp, self.compound_a_fraction, self.tolerance, max_iter=50)
 
                 delta = np.abs(self.compound_a_fraction - new_compound_a_fraction)
                 rel_delta = delta / new_compound_a_fraction
@@ -948,6 +975,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.compound_b_spectrum = get_theoretical_spectrum(self.compound_b_formula, self.compound_b_charge,
                                                                 min_rel_intensity=self.min_rel_intensity_theoretical,
                                                                 min_peak_separation=self.peak_separation)
+
             # self.theoretical_spectrum = get_theoretical_spectrum(self.compound_lines[0].formula, min_rel_intensity=min_rel_intensity_theoretical, min_peak_separation=peak_separation, charge=self.compound_lines[0].charge)
         except ValueError:
             self.textOutput.append('  ERROR parsing chemical formulas. Aborting...\n')
