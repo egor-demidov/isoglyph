@@ -62,9 +62,9 @@
                <property name="geometry">
                 <rect>
                  <x>0</x>
-                 <y>-66</y>
+                 <y>0</y>
                  <width>638</width>
-                 <height>820</height>
+                 <height>868</height>
                 </rect>
                </property>
                <property name="sizePolicy">
@@ -88,84 +88,84 @@
                      <property name="formAlignment">
                       <set>Qt::AlignmentFlag::AlignLeading|Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
                      </property>
-                     <item row="0" column="0">
+                     <item row="1" column="0">
                       <widget class="QLabel" name="label">
                        <property name="text">
                         <string>Path to spectrum</string>
                        </property>
                       </widget>
                      </item>
-                     <item row="0" column="1">
+                     <item row="1" column="1">
                       <widget class="QLineEdit" name="inputPath">
                        <property name="text">
                         <string>experimental_spectrum.tsv</string>
                        </property>
                       </widget>
                      </item>
-                     <item row="1" column="0">
+                     <item row="2" column="0">
                       <widget class="QLabel" name="label_8">
                        <property name="text">
                         <string>Peak separation, amu (theoretical)</string>
                        </property>
                       </widget>
                      </item>
-                     <item row="1" column="1">
+                     <item row="2" column="1">
                       <widget class="QLineEdit" name="inputPeakSeparation">
                        <property name="text">
                         <string>0.05</string>
                        </property>
                       </widget>
                      </item>
-                     <item row="2" column="0">
+                     <item row="3" column="0">
                       <widget class="QLabel" name="label_3">
                        <property name="text">
                         <string>Min. rel. intensity (theoretical)</string>
                        </property>
                       </widget>
                      </item>
-                     <item row="2" column="1">
+                     <item row="3" column="1">
                       <widget class="QLineEdit" name="inputMinIntensityTheoretical">
                        <property name="text">
                         <string>0.0</string>
                        </property>
                       </widget>
                      </item>
-                     <item row="3" column="0">
+                     <item row="4" column="0">
                       <widget class="QLabel" name="label_7">
                        <property name="text">
                         <string>Min. abs. intensity (experimental)</string>
                        </property>
                       </widget>
                      </item>
-                     <item row="3" column="1">
+                     <item row="4" column="1">
                       <widget class="QLineEdit" name="inputMinIntensityExperimental">
                        <property name="text">
                         <string>0.0</string>
                        </property>
                       </widget>
                      </item>
-                     <item row="4" column="0">
+                     <item row="5" column="0">
                       <widget class="QLabel" name="label_4">
                        <property name="text">
                         <string>Tolerance, amu</string>
                        </property>
                       </widget>
                      </item>
-                     <item row="4" column="1">
+                     <item row="5" column="1">
                       <widget class="QLineEdit" name="inputTolerance">
                        <property name="text">
                         <string>0.02</string>
                        </property>
                       </widget>
                      </item>
-                     <item row="5" column="0">
+                     <item row="6" column="0">
                       <widget class="QLabel" name="label_11">
                        <property name="text">
                         <string>Find N candidates</string>
                        </property>
                       </widget>
                      </item>
-                     <item row="5" column="1">
+                     <item row="6" column="1">
                       <widget class="QSpinBox" name="inputCandidates">
                        <property name="minimum">
                         <number>1</number>
@@ -175,7 +175,7 @@
                        </property>
                       </widget>
                      </item>
-                     <item row="6" column="0" colspan="2">
+                     <item row="7" column="0" colspan="2">
                       <widget class="QTabWidget" name="searchWindowWidget">
                        <property name="sizePolicy">
                         <sizepolicy hsizetype="Expanding" vsizetype="Minimum">
@@ -247,7 +247,7 @@
                        </widget>
                       </widget>
                      </item>
-                     <item row="7" column="0" colspan="2">
+                     <item row="8" column="0" colspan="2">
                       <widget class="QTabWidget" name="spectrumTypeWidget">
                        <property name="sizePolicy">
                         <sizepolicy hsizetype="Expanding" vsizetype="Minimum">
@@ -425,7 +425,7 @@
                        </widget>
                       </widget>
                      </item>
-                     <item row="8" column="0" colspan="2">
+                     <item row="9" column="0" colspan="2">
                       <widget class="QTabWidget" name="mixtureModeWidget">
                        <property name="currentIndex">
                         <number>1</number>
@@ -618,14 +618,14 @@
                        </widget>
                       </widget>
                      </item>
-                     <item row="9" column="0">
+                     <item row="10" column="0">
                       <widget class="QLabel" name="label_9">
                        <property name="text">
                         <string>Experimental plot scale</string>
                        </property>
                       </widget>
                      </item>
-                     <item row="9" column="1">
+                     <item row="10" column="1">
                       <widget class="QWidget" name="widget_2" native="true">
                        <layout class="QHBoxLayout" name="horizontalLayout">
                         <item>
@@ -661,18 +661,38 @@
                        </layout>
                       </widget>
                      </item>
-                     <item row="10" column="0">
+                     <item row="11" column="0">
                       <widget class="QLabel" name="label_10">
                        <property name="text">
                         <string>Search progress</string>
                        </property>
                       </widget>
                      </item>
-                     <item row="10" column="1">
+                     <item row="11" column="1">
                       <widget class="QProgressBar" name="progressBar">
                        <property name="value">
                         <number>0</number>
                        </property>
+                      </widget>
+                     </item>
+                     <item row="0" column="0" colspan="2">
+                      <widget class="QWidget" name="widget_4" native="true">
+                       <layout class="QHBoxLayout" name="horizontalLayout_4">
+                        <item>
+                         <widget class="QPushButton" name="buttonSavePreset">
+                          <property name="text">
+                           <string>Save preset</string>
+                          </property>
+                         </widget>
+                        </item>
+                        <item>
+                         <widget class="QPushButton" name="buttonLoadPreset">
+                          <property name="text">
+                           <string>Load preset</string>
+                          </property>
+                         </widget>
+                        </item>
+                       </layout>
                       </widget>
                      </item>
                     </layout>

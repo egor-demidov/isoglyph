@@ -1,3 +1,4 @@
+import json
 import sys
 
 import matplotlib
@@ -345,6 +346,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.buttonNextPlot.clicked.connect(self.handle_next_plot)
         self.buttonPreviousPlot.clicked.connect(self.handle_prev_plot)
         self.buttonExport.clicked.connect(self.handle_export)
+        self.buttonSavePreset.clicked.connect(self.handle_save_preset)
+        self.buttonLoadPreset.clicked.connect(self.handle_load_preset)
         self.inputLinear.toggled.connect(self.update_ax_lo_scale)
         self.buttonPreviewCentroided.clicked.connect(self.handle_preview_centroided_spectrum)
 
@@ -396,6 +399,72 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         self.layout_row_count = 2
         self.load_compound_lines()
+
+    def ask_save_json(self, parent=None):
+        default_path = Path.cwd() / 'preset.json'
+
+        filename, selected_filter = QFileDialog.getSaveFileName(
+            parent,
+            "Save JSON Preset",
+            str(default_path),
+            "JSON File (*.json);;All Files (*)"
+        )
+
+        if not filename:
+            return None  # user cancelled
+
+        # Ensure .xlsx extension
+        if not filename.lower().endswith(".json"):
+            filename += ".json"
+
+        return filename
+
+    def ask_load_json(self, parent=None):
+        default_path = Path.cwd()
+
+        filename, selected_filter = QFileDialog.getOpenFileName(
+            parent,
+            "Save JSON Preset",
+            str(default_path),
+            "JSON File (*.json);;All Files (*)"
+        )
+
+        if not filename:
+            return None  # user cancelled
+
+        # Ensure .xlsx extension
+        if not filename.lower().endswith(".json"):
+            filename += ".json"
+
+        return filename
+
+    def handle_save_preset(self):
+        filename = self.ask_save_json()
+
+        if filename is None:
+            return
+
+        preset_object = {}
+        for id in self.inputMap:
+            g, s = self.inputMap[id]
+            preset_object[id] = g()
+
+        with open(filename, 'w') as preset_file:
+            json.dump(preset_object, preset_file, indent=4)
+
+    def handle_load_preset(self):
+        filename = self.ask_load_json()
+
+        if filename is None:
+            return
+
+        with open(filename, 'r') as preset_file:
+            preset_object = json.load(preset_file)
+
+            for id in self.inputMap:
+                g, s = self.inputMap[id]
+                if id in preset_object.keys():
+                    s(preset_object[id])
 
     def serialize_compound_lines(self):
         lst = []
