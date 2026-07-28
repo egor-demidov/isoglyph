@@ -91,6 +91,7 @@ class SearchWorker(QObject):
 
     finished = pyqtSignal()
     transmit_result = pyqtSignal(dict)  # Takes a list of SearchResult instances
+    transmit_failure = pyqtSignal(str)
     progress = pyqtSignal(int)
 
     def __init__(self,
@@ -309,7 +310,11 @@ class SearchWorker(QObject):
                 compound_a_matched_only.extend_mz(matched_exp.mz, self.tolerance)
                 compound_b_matched_only.extend_mz(matched_exp.mz, self.tolerance)
 
-                new_compound_a_fraction, c_best, info = solve_for_fraction(compound_a_matched_only, compound_b_matched_only, matched_exp, self.compound_a_fraction, self.tolerance, max_iter=50)
+                try:
+                    new_compound_a_fraction, c_best, info = solve_for_fraction(compound_a_matched_only, compound_b_matched_only, matched_exp, self.compound_a_fraction, self.tolerance, max_iter=50)
+                except ValueError:
+                    self.transmit_failure.emit('Cannot solve for mixture, compounds are not aligned')
+                    return
 
                 delta = np.abs(self.compound_a_fraction - new_compound_a_fraction)
                 rel_delta = delta / new_compound_a_fraction
@@ -465,6 +470,9 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
                 g, s = self.inputMap[id]
                 if id in preset_object.keys():
                     s(preset_object[id])
+
+        self.layout_row_count = 2
+        self.load_compound_lines()
 
     def serialize_compound_lines(self):
         lst = []
@@ -891,6 +899,18 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         self.plot_canvas.draw()
 
+
+    def output_error(self, message: str):
+
+        self.textOutput.append(f'Search failed with the following error:\n"{message}"')
+
+        self.buttonRun.setEnabled(True)
+        self.buttonExport.setEnabled(True)
+        self.buttonPreviewCentroided.setEnabled(True)
+        self.progressBar.setValue(0)
+        self.progressBar.update()
+
+
     def output_results(self, results_dict: dict[str, list[SearchResult] | float]):
 
         search_results = results_dict['top_candidates']
@@ -1099,6 +1119,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.worker.moveToThread(self.thread)
         self.thread.started.connect(self.worker.run)
         self.worker.transmit_result.connect(self.output_results)
+        self.worker.transmit_failure.connect(self.output_error)
         self.worker.finished.connect(self.thread.quit)
         self.worker.progress.connect(self.update_progress)
         self.worker.finished.connect(self.worker.deleteLater)
