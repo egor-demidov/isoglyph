@@ -1,6 +1,7 @@
 *
 
 !.gitignore
+!.gitattributes
 !*.py
 !*.ui
 !*.png
@@ -14,3 +15,6 @@
 !test_spectra/*.tsv
 !hooks/
 !hooks/*.py
+
+!data_for_paper/
+!data_for_paper/**

@@ -1,0 +1,35 @@
+{
+    "inputCandidates": 1,
+    "inputMinIntensityExperimental": "0.0",
+    "inputMinIntensityTheoretical": "0.01",
+    "inputPath": "C:\\Users\\mail\\PycharmProjects\\mass-spec-processing\\data_for_paper\\profile_single_component\\profile_HgCl2F.tsv",
+    "inputPeakSeparation": "0.05",
+    "inputTolerance": "0.1",
+    "inputWindowWidth": "3",
+    "inputWindowMin": "100.0",
+    "inputWindowMax": "800.0",
+    "inputLinear": true,
+    "searchWindowWidget": 1,
+    "spectrumTypeWidget": 1,
+    "centroidingAlgorithmWidget": 1,
+    "inputFrameLength": 15,
+    "inputPolyOrder": 4,
+    "inputSnRatio": "0.1",
+    "inputCentroidSeparation": "0.1",
+    "inputCentroidPeakWidth": "0.5",
+    "inputCentroidSpacingDifference": "4.0",
+    "mixtureModeWidget": 0,
+    "inputFormulaCompoundA": "HgClI2",
+    "inputFormulaCompoundB": "HgBr2I",
+    "inputFractionCompoundA": "0.390",
+    "inputFractionCompoundB": "",
+    "inputChargeCompoundA": 1,
+    "inputChargeCompoundB": 1,
+    "compoundLines": [
+        {
+            "formula": "HgCl2F",
+            "fraction": 1.0,
+            "charge": 1.0
+        }
+    ]
+}
