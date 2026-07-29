@@ -851,6 +851,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.plot_canvas.ax_right.plot([0, max_value], [0, max_value], '--k')
         self.plot_canvas.ax_right.plot(parity_plot_data[:, 0], parity_plot_data[:, 1], 'ok')
 
+        print(parity_plot_data)
+
         # Generate spectra only with matched peaks
         self.matched_theoretical_spectrum = Spectrum(self.theoretical_spectrum.mz[ref_idx], self.theoretical_spectrum.intensities[ref_idx], metadata={'id': 'experimental', 'precursor_mz': 0.0})
         self.matched_experimental_spectrum = Spectrum(self.experimental_spectrum.mz[exp_idx], self.experimental_spectrum.intensities[exp_idx], metadata={'id': 'experimental', 'precursor_mz': 0.0})
