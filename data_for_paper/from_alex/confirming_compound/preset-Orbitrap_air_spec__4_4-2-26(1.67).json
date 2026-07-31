@@ -1,0 +1,35 @@
+{
+    "inputCandidates": 1,
+    "inputMinIntensityExperimental": "0.01",
+    "inputMinIntensityTheoretical": "0.001",
+    "inputPath": "C:\\Users\\mail\\PycharmProjects\\mass-spec-processing\\data_for_paper\\from_alex\\confirming_compound\\Orbitrap_air_spec__4_4-2-26(1.67).tsv",
+    "inputPeakSeparation": "0.02",
+    "inputTolerance": "0.1",
+    "inputWindowWidth": "2",
+    "inputWindowMin": "100.0",
+    "inputWindowMax": "800.0",
+    "inputLinear": true,
+    "searchWindowWidget": 1,
+    "spectrumTypeWidget": 1,
+    "centroidingAlgorithmWidget": 0,
+    "inputFrameLength": 5,
+    "inputPolyOrder": 2,
+    "inputSnRatio": "0.8",
+    "inputCentroidSeparation": "0.1",
+    "inputCentroidPeakWidth": "0.6",
+    "inputCentroidSpacingDifference": "1.5",
+    "mixtureModeWidget": 0,
+    "inputFormulaCompoundA": "HgClN2O2C",
+    "inputFormulaCompoundB": "HgCl3",
+    "inputFractionCompoundA": "0.500",
+    "inputFractionCompoundB": "",
+    "inputChargeCompoundA": 1,
+    "inputChargeCompoundB": 1,
+    "compoundLines": [
+        {
+            "formula": "HgI3",
+            "fraction": 1.0,
+            "charge": 1.0
+        }
+    ]
+}

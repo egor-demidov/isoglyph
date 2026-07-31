@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 from dataclasses import dataclass
 from centroiding import centroid_spectrum_hi_res, centroid_spectrum_iterative
+from numpy.typing import ArrayLike, NDArray
 
 
 @dataclass
@@ -122,6 +123,64 @@ def get_mixed_theoretical_spectrum(compounds: list[CompoundLine], min_rel_intens
     return theoretical_spectrum
 
 
+def average_repeated_mz(
+    mz: ArrayLike,
+    signal: ArrayLike,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """
+    Reduce repeated m/z values to one point by averaging their signals.
+
+    The returned m/z array is sorted in ascending order.
+
+    Parameters
+    ----------
+    mz
+        One-dimensional array of m/z values.
+    signal
+        One-dimensional array of corresponding signal values.
+
+    Returns
+    -------
+    unique_mz
+        Sorted unique m/z values.
+    mean_signal
+        Mean signal for each unique m/z value.
+    """
+    mz = np.asarray(mz, dtype=np.float64)
+    signal = np.asarray(signal, dtype=np.float64)
+
+    if mz.ndim != 1 or signal.ndim != 1:
+        raise ValueError("mz and signal must be one-dimensional arrays")
+
+    if mz.shape != signal.shape:
+        raise ValueError(
+            f"mz and signal must have the same shape; "
+            f"got {mz.shape} and {signal.shape}"
+        )
+
+    if mz.size == 0:
+        return mz.copy(), signal.copy()
+
+    if not np.all(np.isfinite(mz)):
+        raise ValueError("mz contains NaN or infinite values")
+
+    unique_mz, inverse, counts = np.unique(
+        mz,
+        return_inverse=True,
+        return_counts=True,
+    )
+
+    signal_sums = np.bincount(
+        inverse,
+        weights=signal,
+        minlength=unique_mz.size,
+    )
+
+    mean_signal = signal_sums / counts
+
+    return unique_mz, mean_signal
+
+
 def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0,
                               spectrum_type_centroid: bool = False,
                               centroiding_algorithm_hires: bool = False,
@@ -153,6 +212,8 @@ def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0,
     mz = experimental_data[:, 0]
     signal = experimental_data[:, 1]
 
+    mz, signal = average_repeated_mz(mz, signal)
+
     profile_spectrum = None
 
     # Centroid the spectrum if it is a profile spectrum
@@ -165,7 +226,8 @@ def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0,
         else:
             mz, signal = centroid_spectrum_iterative(mz, signal, sn_ratio=sn_ratio, frame_length=sg_frame_length, poly_order=sg_poly_order, peak_width=peak_width, spacing_difference=spacing_difference)
 
-        profile_signal = profile_signal / np.max(profile_signal) * np.max(signal)
+        if len(signal) > 0:
+            profile_signal = profile_signal / np.max(profile_signal) * np.max(signal)
         profile_spectrum = Spectrum(profile_mz, profile_signal, metadata={'id': 'experimental', 'precursor_mz': 0.0})
 
     # Create a matchms Spectrum
