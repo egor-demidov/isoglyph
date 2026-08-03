@@ -314,6 +314,7 @@ class SearchWorker(QObject):
                     new_compound_a_fraction, c_best, info = solve_for_fraction(compound_a_matched_only, compound_b_matched_only, matched_exp, self.compound_a_fraction, self.tolerance, max_iter=50)
                 except ValueError:
                     self.transmit_failure.emit('Cannot solve for mixture, compounds are not aligned')
+                    self.finished.emit()
                     return
 
                 delta = np.abs(self.compound_a_fraction - new_compound_a_fraction)
