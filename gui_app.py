@@ -20,7 +20,9 @@ from matchms import Spectrum
 import numpy as np
 from datetime import datetime
 from dataclasses import dataclass
-from deconvolution import mix_spectra, Match, solve_for_fraction, PeakSource
+from deconvolution import (mix_spectra, Match, solve_for_fraction, PeakSource,
+                           align_compounds_to_match,
+                           align_compounds_to_mixed_spectrum)
 from deconvolution import Spectrum as dc_Spectrum
 from deconvolution import MixedSpectrum as dc_MixedSpectrum
 
@@ -278,47 +280,40 @@ class SearchWorker(QObject):
                 top_candidates = self.search_for_match(mixture.to_matchms_spectrum(), mixture)
                 top_match = top_candidates[0].match
 
-                # N matched peaks in each compound
-                matched_peaks_compound_a = np.zeros(len(compound_a.mz), dtype=bool)
-                matched_peaks_compound_b = np.zeros(len(compound_b.mz), dtype=bool)
-                for idxs1, idxs2 in top_match.sources:
-                    for j in idxs1:
-                        matched_peaks_compound_a[j] = True
-                    for j in idxs2:
-                        matched_peaks_compound_b[j] = True
-
-                compound_a_matched_only = dc_Spectrum(compound_a.mz[matched_peaks_compound_a].copy(),
-                                                      compound_a.intensity[matched_peaks_compound_a].copy())
-                compound_b_matched_only = dc_Spectrum(compound_b.mz[matched_peaks_compound_b].copy(),
-                                                      compound_b.intensity[matched_peaks_compound_b].copy())
-
-                # compound_a_matched_only = dc_Spectrum(compound_a.mz,
-                #                                       compound_a.intensity)
-                # compound_b_matched_only = dc_Spectrum(compound_b.mz,
-                #                                       compound_b.intensity)
-
-                # TODO: make sure matched experimental peaks, peaks in compound A and peaks in compound B are all aligned and buffers are the same sizes
-                # TODO: maybe add missing peaks in exp spectrum with zero intensities?
-
-                sorted_exp_idx = np.sort(top_match.experimental_idx)
-
-                # Matched experimental peaks
-                matched_exp = dc_Spectrum(self.experimental_spectrum.mz[sorted_exp_idx],
-                                          self.experimental_spectrum.intensities[sorted_exp_idx])
-
-                # Align
-                compound_a_matched_only.extend_mz(matched_exp.mz, self.tolerance)
-                compound_b_matched_only.extend_mz(matched_exp.mz, self.tolerance)
+                # Build one row per matched experimental peak. The A and B
+                # intensities are obtained from top_match.sources, so no second
+                # m/z-based matching or tolerance-dependent union is performed.
+                experimental_dc = dc_Spectrum.from_matchms_spectrum(
+                    self.experimental_spectrum
+                )
 
                 try:
-                    new_compound_a_fraction, c_best, info = solve_for_fraction(compound_a_matched_only, compound_b_matched_only, matched_exp, self.compound_a_fraction, self.tolerance, max_iter=50)
-                except ValueError:
-                    self.transmit_failure.emit('Cannot solve for mixture, compounds are not aligned')
+                    compound_a_aligned, compound_b_aligned, matched_exp = \
+                        align_compounds_to_match(
+                            compound_a,
+                            compound_b,
+                            experimental_dc,
+                            top_match,
+                        )
+
+                    new_compound_a_fraction, c_best, info = solve_for_fraction(
+                        compound_a_aligned,
+                        compound_b_aligned,
+                        matched_exp,
+                        self.compound_a_fraction,
+                        self.tolerance,
+                        max_iter=50,
+                    )
+                except (ValueError, IndexError) as exc:
+                    self.transmit_failure.emit(
+                        f'Cannot solve for mixture: {exc}'
+                    )
                     self.finished.emit()
                     return
 
                 delta = np.abs(self.compound_a_fraction - new_compound_a_fraction)
-                rel_delta = delta / new_compound_a_fraction
+                rel_delta = delta / max(abs(new_compound_a_fraction),
+                                        np.finfo(np.float64).eps)
 
                 self.compound_a_fraction = new_compound_a_fraction
 
@@ -761,21 +756,31 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         if self.find_mixture_mode:
             shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
         else:
-            shifted_compound_a_spectrum = dc_Spectrum.from_matchms_spectrum(shift_spectrum(self.compound_a_spectrum, shift))
-            shifted_compound_b_spectrum = dc_Spectrum.from_matchms_spectrum(shift_spectrum(self.compound_b_spectrum, shift))
-            # Align
-            comp_a_mz = shifted_compound_a_spectrum.mz.copy()
-            shifted_compound_a_spectrum.extend_mz(shifted_compound_b_spectrum.mz, self.tolerance)
-            shifted_compound_b_spectrum.extend_mz(comp_a_mz, self.tolerance)
-            # Mix
-            shifted_theoretical_spectrum = mix_spectra(shifted_compound_a_spectrum,
-                                                       shifted_compound_b_spectrum,
-                                                       self.compound_a_fraction, self.tolerance).to_matchms_spectrum()
+            source_compound_a = dc_Spectrum.from_matchms_spectrum(
+                shift_spectrum(self.compound_a_spectrum, shift)
+            )
+            source_compound_b = dc_Spectrum.from_matchms_spectrum(
+                shift_spectrum(self.compound_b_spectrum, shift)
+            )
 
-            # Scale
+            mixed = mix_spectra(
+                source_compound_a,
+                source_compound_b,
+                self.compound_a_fraction,
+                self.tolerance,
+            )
+            shifted_compound_a_spectrum, shifted_compound_b_spectrum = \
+                align_compounds_to_mixed_spectrum(
+                    source_compound_a,
+                    source_compound_b,
+                    mixed,
+                )
+            shifted_theoretical_spectrum = mixed.to_matchms_spectrum()
+
+            # Scale component contributions after projecting both compounds onto
+            # the exact mixed-spectrum index grid.
             shifted_compound_a_spectrum.intensity *= self.compound_a_fraction
             shifted_compound_b_spectrum.intensity *= (1.0 - self.compound_a_fraction)
-            # Convert to matchms
             shifted_compound_a_spectrum = shifted_compound_a_spectrum.to_matchms_spectrum()
             shifted_compound_b_spectrum = shifted_compound_b_spectrum.to_matchms_spectrum()
 
@@ -942,15 +947,12 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
                     shift_spectrum(self.compound_a_spectrum, shift))
                 shifted_compound_b_spectrum = dc_Spectrum.from_matchms_spectrum(
                     shift_spectrum(self.compound_b_spectrum, shift))
-                # Align
-                comp_a_mz = shifted_compound_a_spectrum.mz.copy()
-                shifted_compound_a_spectrum.extend_mz(shifted_compound_b_spectrum.mz, self.tolerance)
-                shifted_compound_b_spectrum.extend_mz(comp_a_mz, self.tolerance)
-                # Mix
-                shifted_theoretical_spectrum = mix_spectra(shifted_compound_a_spectrum,
-                                                           shifted_compound_b_spectrum,
-                                                           self.compound_a_fraction,
-                                                           self.tolerance).to_matchms_spectrum()
+                shifted_theoretical_spectrum = mix_spectra(
+                    shifted_compound_a_spectrum,
+                    shifted_compound_b_spectrum,
+                    self.compound_a_fraction,
+                    self.tolerance,
+                ).to_matchms_spectrum()
 
                 compound_label = f'{self.compound_a_fraction:.03f}*{self.compound_a_formula} + {(1.0 - self.compound_a_fraction):.03f}*{self.compound_b_formula}'
 

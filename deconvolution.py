@@ -78,27 +78,159 @@ class Match:
         return f'n:\t{len(self.theoretical_idx)}\nreference:\n\t{self.theoretical_idx}\nexperimental:\n\t{self.experimental_idx}'
 
 
+def align_compounds_to_mixed_spectrum(
+        compound_a: Spectrum,
+        compound_b: Spectrum,
+        mixture: MixedSpectrum,
+) -> tuple[Spectrum, Spectrum]:
+    """Project the two pure compounds onto ``mixture`` by source indices."""
+    if len(mixture.sources) != len(mixture.mz):
+        raise ValueError(
+            "MixedSpectrum must have one sources entry for every mixed peak."
+        )
+
+    dtype = np.result_type(compound_a.intensity.dtype,
+                           compound_b.intensity.dtype,
+                           np.float64)
+    intensity_a = np.zeros(len(mixture.mz), dtype=dtype)
+    intensity_b = np.zeros(len(mixture.mz), dtype=dtype)
+
+    for mixed_idx, source in enumerate(mixture.sources):
+        if len(source) != 2:
+            raise ValueError(
+                "Expected each MixedSpectrum.sources entry to be "
+                "(compound_a_indices, compound_b_indices)."
+            )
+
+        source_a = np.asarray(source[0], dtype=np.int64)
+        source_b = np.asarray(source[1], dtype=np.int64)
+
+        if np.any(source_a < 0) or np.any(source_a >= len(compound_a.mz)):
+            raise IndexError("Mixed spectrum contains an A index out of range.")
+        if np.any(source_b < 0) or np.any(source_b >= len(compound_b.mz)):
+            raise IndexError("Mixed spectrum contains a B index out of range.")
+
+        intensity_a[mixed_idx] = np.sum(compound_a.intensity[source_a])
+        intensity_b[mixed_idx] = np.sum(compound_b.intensity[source_b])
+
+    return (
+        Spectrum(mixture.mz.copy(), intensity_a),
+        Spectrum(mixture.mz.copy(), intensity_b),
+    )
+
+
+def align_compounds_to_match(
+        compound_a: Spectrum,
+        compound_b: Spectrum,
+        experimental: Spectrum,
+        match: Match,
+) -> tuple[Spectrum, Spectrum, Spectrum]:
+    """Build A, B, and experimental spectra on one index-aligned grid.
+
+    ``match.sources[k]`` contains the original compound-A and compound-B peak
+    indices that contributed to mixed theoretical peak
+    ``match.theoretical_idx[k]``. That mixed peak was matched to
+    ``match.experimental_idx[k]``.
+
+    The returned spectra are sorted by experimental index and therefore have
+    identical m/z arrays and identical lengths. A missing contribution from a
+    compound is represented by zero intensity, not by an inserted theoretical
+    m/z value.
+    """
+    theoretical_idx = np.asarray(match.theoretical_idx, dtype=np.int64)
+    experimental_idx = np.asarray(match.experimental_idx, dtype=np.int64)
+
+    n_matches = len(experimental_idx)
+    if len(theoretical_idx) != n_matches:
+        raise ValueError(
+            "Match theoretical_idx and experimental_idx must have equal length."
+        )
+    if len(match.sources) != n_matches:
+        raise ValueError(
+            "Match sources must have one entry for every matched peak: "
+            f"len(sources)={len(match.sources)}, n_matches={n_matches}."
+        )
+    if n_matches == 0:
+        raise ValueError("Cannot align an empty match.")
+    if np.any(experimental_idx < 0) or np.any(experimental_idx >= len(experimental.mz)):
+        raise IndexError("Match contains an experimental peak index out of range.")
+    if len(np.unique(experimental_idx)) != n_matches:
+        raise ValueError("Match contains duplicate experimental peak indices.")
+
+    # Match entries are selected in score order, not necessarily m/z order.
+    # Sort the complete mapping together so Spectrum's m/z array is ascending.
+    order = np.argsort(experimental_idx, kind="stable")
+    experimental_idx = experimental_idx[order]
+
+    dtype = np.result_type(compound_a.intensity.dtype,
+                           compound_b.intensity.dtype,
+                           np.float64)
+    intensity_a = np.zeros(n_matches, dtype=dtype)
+    intensity_b = np.zeros(n_matches, dtype=dtype)
+
+    for aligned_idx, match_idx in enumerate(order):
+        source = match.sources[int(match_idx)]
+        if len(source) != 2:
+            raise ValueError(
+                "Expected each Match.sources entry to be "
+                "(compound_a_indices, compound_b_indices)."
+            )
+
+        source_a, source_b = source
+        source_a = np.asarray(source_a, dtype=np.int64)
+        source_b = np.asarray(source_b, dtype=np.int64)
+
+        if np.any(source_a < 0) or np.any(source_a >= len(compound_a.mz)):
+            raise IndexError("Match contains a compound-A peak index out of range.")
+        if np.any(source_b < 0) or np.any(source_b >= len(compound_b.mz)):
+            raise IndexError("Match contains a compound-B peak index out of range.")
+
+        # More than one original peak can contribute when mix_spectra merged
+        # nearby peaks from the same compound.
+        intensity_a[aligned_idx] = np.sum(compound_a.intensity[source_a])
+        intensity_b[aligned_idx] = np.sum(compound_b.intensity[source_b])
+
+    aligned_mz = experimental.mz[experimental_idx].copy()
+    aligned_experimental_intensity = experimental.intensity[experimental_idx].copy()
+
+    return (
+        Spectrum(aligned_mz.copy(), intensity_a),
+        Spectrum(aligned_mz.copy(), intensity_b),
+        Spectrum(aligned_mz, aligned_experimental_intensity),
+    )
+
+
 def solve_for_fraction(compound_a: Spectrum,
                        compound_b: Spectrum,
                        mixture: Spectrum,
                        xa_0: float = 0.5,
                        mz_tolerance: float = 0.05,
                        max_iter: int = 50):
-
-    if len(compound_a.mz) != len(compound_b.mz):
+    """Solve using spectra that already share the same aligned peak grid."""
+    if not (len(compound_a.mz) == len(compound_b.mz) == len(mixture.mz)):
         raise ValueError(
-            f'Shape mismatch: compound_a.mz.shape={compound_a.mz.shape}, compound_b.mz.shape={compound_b.mz.shape}'
+            "Shape mismatch between aligned spectra: "
+            f"A={len(compound_a.mz)}, B={len(compound_b.mz)}, "
+            f"experimental={len(mixture.mz)}."
         )
 
-    if len(compound_a.mz) != len(mixture.mz):
-        raise ValueError(
-            f'Shape mismatch: compound_a.mz.shape={compound_a.mz.shape}, mixture.mz.shape={mixture.mz.shape}'
-        )
+    if len(mixture.mz) == 0:
+        raise ValueError("Cannot solve for a fraction with no aligned peaks.")
 
-    x_best, c_best, info = optimize_mixture_fraction(compound_a.intensity, compound_b.intensity, mixture.intensity, x0=xa_0, max_iter=max_iter)
-    # print("x_best =", x_best)
-    # print("c_best =", c_best)
-    # print("iterations =", info["iterations"])
+    if not np.allclose(compound_a.mz, mixture.mz,
+                       rtol=0.0, atol=mz_tolerance):
+        raise ValueError("Compound A is not on the experimental m/z grid.")
+    if not np.allclose(compound_b.mz, mixture.mz,
+                       rtol=0.0, atol=mz_tolerance):
+        raise ValueError("Compound B is not on the experimental m/z grid.")
+
+    x_best, c_best, info = optimize_mixture_fraction(
+        compound_a.intensity,
+        compound_b.intensity,
+        mixture.intensity,
+        x0=xa_0,
+        max_iter=max_iter,
+    )
 
     return x_best, c_best, info
 
@@ -165,12 +297,18 @@ def main():
 
     MIXTURE = mix_spectra(COMPOUND_A, COMPOUND_B, X_A, MZ_TOLERANCE)
 
-    # Align spectra of components A and B
-    comp_a_mz = COMPOUND_A.mz.copy()
-    COMPOUND_A.extend_mz(COMPOUND_B.mz, MZ_TOLERANCE)
-    COMPOUND_B.extend_mz(comp_a_mz, MZ_TOLERANCE)
+    # Synthetic case where every mixed peak is matched to an experimental peak
+    # at the same index. In the GUI, Match is produced by search_for_match().
+    match = Match(
+        theoretical_idx=np.arange(len(MIXTURE.mz), dtype=np.int64),
+        experimental_idx=np.arange(len(MIXTURE.mz), dtype=np.int64),
+        sources=MIXTURE.sources,
+    )
+    aligned_a, aligned_b, aligned_exp = align_compounds_to_match(
+        COMPOUND_A, COMPOUND_B, MIXTURE, match
+    )
 
-    solve_for_fraction(COMPOUND_A, COMPOUND_B, MIXTURE)
+    solve_for_fraction(aligned_a, aligned_b, aligned_exp)
 
 if __name__ == '__main__':
     main()
