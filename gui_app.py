@@ -445,10 +445,19 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         if filename is None:
             return
 
-        preset_object = {}
-        for id in self.inputMap:
-            g, s = self.inputMap[id]
-            preset_object[id] = g()
+        try:
+            # In particular, serialize_compound_lines() first synchronizes the
+            # dynamic row widgets back into self.compound_lines.
+            preset_object = {}
+            for input_id, (getter, _setter) in self.inputMap.items():
+                preset_object[input_id] = getter()
+        except (ValueError, RuntimeError) as exc:
+            QMessageBox.warning(
+                self,
+                "Cannot Save Preset",
+                f"One or more compound rows contain invalid data.\n\n{exc}",
+            )
+            return
 
         with open(filename, 'w') as preset_file:
             json.dump(preset_object, preset_file, indent=4)
@@ -462,36 +471,87 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         with open(filename, 'r') as preset_file:
             preset_object = json.load(preset_file)
 
-            for id in self.inputMap:
-                g, s = self.inputMap[id]
-                if id in preset_object.keys():
-                    s(preset_object[id])
+        compound_lines_loaded = False
+        for input_id, (_getter, setter) in self.inputMap.items():
+            if input_id in preset_object:
+                setter(preset_object[input_id])
+                if input_id == 'compoundLines':
+                    compound_lines_loaded = True
 
-        self.layout_row_count = 2
-        self.load_compound_lines()
+        # The compound rows are dynamic widgets. Replacing self.compound_lines
+        # is not enough: remove the old widgets before creating the preset rows.
+        # Otherwise two widgets occupy each grid position and itemAtPosition()
+        # can return the older, hidden widget.
+        if compound_lines_loaded:
+            self.rebuild_compound_lines()
 
     def serialize_compound_lines(self):
-        lst = []
-        for c in self.compound_lines:  # compounds = list of Compound
-            lst.append({
-                "formula": c.formula,
-                "fraction": c.fraction,
-                "charge": c.charge,
-            })
-        return lst
+        # Always save what is currently visible in the compound row widgets,
+        # rather than potentially stale values in self.compound_lines.
+        self.parse_compound_data()
+
+        return [
+            {
+                "formula": compound.formula,
+                "fraction": compound.fraction,
+                "charge": compound.charge,
+            }
+            for compound in self.compound_lines
+        ]
 
     def deserialize_compound_lines(self, lst: list):
         self.compound_lines = [CompoundLine(**entry) for entry in lst]
 
     def parse_compound_data(self):
-        for i in range(len(self.compound_lines)):
-            formula_edit = self.compoundScrollWidget.layout().itemAtPosition(i + 1, 0).widget()
-            fraction_edit = self.compoundScrollWidget.layout().itemAtPosition(i + 1, 1).widget()
-            charge_edit = self.compoundScrollWidget.layout().itemAtPosition(i + 1, 2).widget()
+        layout = self.compoundScrollWidget.layout()
 
-            self.compound_lines[i].formula = formula_edit.text()
-            self.compound_lines[i].fraction = float(fraction_edit.text())
-            self.compound_lines[i].charge = float(charge_edit.text())
+        for i, compound in enumerate(self.compound_lines):
+            row = i + 1
+            formula_item = layout.itemAtPosition(row, 0)
+            fraction_item = layout.itemAtPosition(row, 1)
+            charge_item = layout.itemAtPosition(row, 2)
+
+            if formula_item is None or fraction_item is None or charge_item is None:
+                raise RuntimeError(f"Compound row {i + 1} is missing a widget.")
+
+            formula_edit = formula_item.widget()
+            fraction_edit = fraction_item.widget()
+            charge_edit = charge_item.widget()
+
+            if formula_edit is None or fraction_edit is None or charge_edit is None:
+                raise RuntimeError(f"Compound row {i + 1} is incomplete.")
+
+            compound.formula = formula_edit.text().strip()
+            compound.fraction = float(fraction_edit.text())
+            compound.charge = int(charge_edit.value())
+
+    def clear_compound_line_widgets(self):
+        """Remove all dynamic compound-row widgets from the grid layout."""
+        layout = self.compoundScrollWidget.layout()
+        layout.removeWidget(self.compundControlWidget)
+
+        # Iterate through layout items rather than grid positions. This also
+        # removes duplicate/overlapping widgets left by an earlier preset load.
+        for item_index in range(layout.count() - 1, -1, -1):
+            item = layout.itemAt(item_index)
+            widget = item.widget()
+            if widget is None or widget is self.compundControlWidget:
+                continue
+
+            row, column, _row_span, _column_span = layout.getItemPosition(item_index)
+            if row >= 1 and column in (0, 1, 2):
+                layout.removeWidget(widget)
+                widget.deleteLater()
+
+        self.layout_row_count = 2
+        layout.addWidget(self.compundControlWidget, 1, 0)
+        layout.setRowStretch(1, 0)
+        layout.setRowStretch(2, 1)
+        self.enable_compound_removal_button()
+
+    def rebuild_compound_lines(self):
+        self.clear_compound_line_widgets()
+        self.load_compound_lines()
 
 
     def enable_compound_removal_button(self):
