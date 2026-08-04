@@ -196,49 +196,99 @@ class SearchWorker(QObject):
                 ref_idx = np.array(ref_idx, dtype=np.int64)
                 exp_idx = np.array(exp_idx, dtype=np.int64)
 
-                # Custom way to compute cosine score
-                cosine_scores[i] = (np.dot(self.experimental_spectrum.intensities[exp_idx],
-                                           shifted_theoretical_spectrum.intensities[ref_idx]) /
-                                    np.linalg.norm(shifted_theoretical_spectrum.intensities[ref_idx]) /
-                                    np.linalg.norm(self.experimental_spectrum.intensities[exp_idx]))
+                if len(ref_idx) == 0:
+                    continue
 
-                gain = np.sum(
-                    self.experimental_spectrum.intensities[exp_idx] * shifted_theoretical_spectrum.intensities[
-                        ref_idx]) / np.sum(self.experimental_spectrum.intensities[exp_idx] ** 2.0)
-
-                experimental_gains[i] = gain
-
-                theoretical_matched_peak_area = np.sum(shifted_theoretical_spectrum.intensities[ref_idx])
-                experimental_matched_peak_area = gain * np.sum(self.experimental_spectrum.intensities[exp_idx])
-
-                area_ratios[i] = experimental_matched_peak_area / theoretical_matched_peak_area
-
-                parity_plot_data = np.zeros((shifted_theoretical_spectrum.intensities.shape[0], 2))
-                parity_plot_data[:, 0] = shifted_theoretical_spectrum.intensities
-                parity_plot_data[ref_idx, 1] = gain * self.experimental_spectrum.intensities[exp_idx]
-
-                parity_plot_order = np.argsort(parity_plot_data[:, 0])
-
-                parity_plot_data[:, :] = parity_plot_data[parity_plot_order, :]
-
-                parity_plot_rsq = 1.0 - np.sum((parity_plot_data[:, 1] - parity_plot_data[:, 0]) ** 2.0) / np.sum(
-                    (parity_plot_data[:, 1] - np.mean(parity_plot_data[:, 1])) ** 2.0)
-
-                rsqs[i] = parity_plot_rsq
-
+                # Store the index mapping as soon as a valid peak pairing is
+                # available. Candidate ranking must distinguish a zero-scored
+                # real match from a shift that had no matches at all.
                 if self.find_mixture_mode:
                     peak_sources = [(PeakSource.NA, None, None)] * len(ref_idx)
                 else:
                     peak_sources = [dc_theoretical_spectrum.sources[j] for j in ref_idx]
                 matches[i] = Match(ref_idx, exp_idx, peak_sources)
 
+                matched_theoretical = shifted_theoretical_spectrum.intensities[ref_idx]
+                matched_experimental = self.experimental_spectrum.intensities[exp_idx]
+
+                theoretical_norm = np.linalg.norm(matched_theoretical)
+                experimental_norm = np.linalg.norm(matched_experimental)
+                if theoretical_norm == 0.0 or experimental_norm == 0.0:
+                    continue
+
+                # Custom way to compute cosine score
+                cosine_scores[i] = (
+                    np.dot(matched_experimental, matched_theoretical)
+                    / theoretical_norm
+                    / experimental_norm
+                )
+
+                gain_denominator = np.sum(matched_experimental ** 2.0)
+                if gain_denominator == 0.0:
+                    continue
+
+                gain = (
+                    np.sum(matched_experimental * matched_theoretical)
+                    / gain_denominator
+                )
+                experimental_gains[i] = gain
+
+                theoretical_matched_peak_area = np.sum(matched_theoretical)
+                if theoretical_matched_peak_area == 0.0:
+                    continue
+
+                experimental_matched_peak_area = gain * np.sum(matched_experimental)
+                area_ratios[i] = (
+                    experimental_matched_peak_area
+                    / theoretical_matched_peak_area
+                )
+
+                parity_plot_data = np.zeros((shifted_theoretical_spectrum.intensities.shape[0], 2))
+                parity_plot_data[:, 0] = shifted_theoretical_spectrum.intensities
+                parity_plot_data[ref_idx, 1] = gain * matched_experimental
+
+                parity_plot_order = np.argsort(parity_plot_data[:, 0])
+                parity_plot_data[:, :] = parity_plot_data[parity_plot_order, :]
+
+                residual_sum = np.sum(
+                    (parity_plot_data[:, 1] - parity_plot_data[:, 0]) ** 2.0
+                )
+                total_sum = np.sum(
+                    (parity_plot_data[:, 1]
+                     - np.mean(parity_plot_data[:, 1])) ** 2.0
+                )
+                rsqs[i] = 0.0 if total_sum == 0.0 else 1.0 - residual_sum / total_sum
+
                 # if area_ratios[i] < 0.5:
                 #     area_ratios[i] = 0.0
 
         weighted_scores = cosine_scores * area_ratios ** 3.0 * rsqs * (
                 np.asarray(match_counts, dtype=np.float64) / float(len(theoretical_spectrum.mz))) ** 3.0
+        weighted_scores = np.nan_to_num(
+            weighted_scores,
+            nan=-np.inf,
+            posinf=-np.inf,
+            neginf=-np.inf,
+        )
 
-        top_candidate_indices = np.argsort(weighted_scores)[::-1][:self.n_candidates]
+        # Unmatched shifts have matches[i] is None. They must not participate
+        # in candidate ranking, even when every score is zero and argsort would
+        # otherwise select an arbitrary unmatched shift. Non-finite scores are
+        # ranked below finite scores, but only real matches are eligible.
+        valid_candidate_indices = np.array([
+            i for i, match in enumerate(matches)
+            if (match is not None
+                and len(match.theoretical_idx) > 0)
+        ], dtype=np.int64)
+
+        if len(valid_candidate_indices) == 0:
+            return []
+
+        valid_order = np.argsort(
+            weighted_scores[valid_candidate_indices],
+            kind='stable',
+        )[::-1]
+        top_candidate_indices = valid_candidate_indices[valid_order[:self.n_candidates]]
 
         top_candidates = []
 
@@ -260,6 +310,13 @@ class SearchWorker(QObject):
     def run(self):
         if self.find_mixture_mode:
             top_candidates = self.search_for_match(self.theoretical_spectrum, None)
+            if not top_candidates:
+                self.transmit_failure.emit(
+                    'No theoretical peaks matched the experimental spectrum '
+                    'within the selected shift range and m/z tolerance.'
+                )
+                self.finished.emit()
+                return
         else:
             compound_a = dc_Spectrum.from_matchms_spectrum(
                 self.compound_a_spectrum)
@@ -278,6 +335,16 @@ class SearchWorker(QObject):
             for i in range(MAX_RUNS):
                 mixture = mix_spectra(compound_a, compound_b, self.compound_a_fraction, self.tolerance)
                 top_candidates = self.search_for_match(mixture.to_matchms_spectrum(), mixture)
+
+                if not top_candidates:
+                    self.transmit_failure.emit(
+                        'Cannot solve for mixture: no mixed-theoretical peaks '
+                        'matched the experimental spectrum within the selected '
+                        'shift range and m/z tolerance.'
+                    )
+                    self.finished.emit()
+                    return
+
                 top_match = top_candidates[0].match
 
                 # Build one row per matched experimental peak. The A and B
@@ -857,23 +924,41 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.outputCandidateShift.setText(f'{shift:.03f}')
         self.outputCandidateAverageMass.setText(f'{average_mass:.03f}')
 
-        matching_pairs_scores = collect_peak_pairs(shifted_theoretical_spectrum.peaks.to_numpy,
-                                                   self.experimental_spectrum.peaks.to_numpy,
-                                                   tolerance=tolerance)
-        if matching_pairs_scores is None:
+        # Reuse the exact index mapping produced during the search. These
+        # indices refer to shifted_theoretical_spectrum and experimental_spectrum,
+        # respectively. Do not sort the two arrays independently, because that
+        # would break the theoretical-to-experimental peak correspondence.
+        match = self.search_results[idx].match
+        if match is None:
             return
-        matching_pairs_scores = matching_pairs_scores[np.argsort(matching_pairs_scores[:, 2], kind="mergesort")[::-1],
-                                :]
 
-        ref_idx = []
-        exp_idx = []
-        for i in range(matching_pairs_scores.shape[0]):
-            if not matching_pairs_scores[i, 0] in ref_idx and not matching_pairs_scores[i, 1] in exp_idx:
-                ref_idx.append(matching_pairs_scores[i, 0])
-                exp_idx.append(matching_pairs_scores[i, 1])
+        ref_idx = np.asarray(match.theoretical_idx, dtype=np.int64)
+        exp_idx = np.asarray(match.experimental_idx, dtype=np.int64)
 
-        ref_idx = np.array(sorted(ref_idx), dtype=np.int64)
-        exp_idx = np.array(sorted(exp_idx), dtype=np.int64)
+        if ref_idx.shape != exp_idx.shape:
+            raise ValueError(
+                f'Match index shape mismatch: {ref_idx.shape=} vs {exp_idx.shape=}'
+            )
+
+        if np.any(ref_idx < 0) or np.any(ref_idx >= len(shifted_theoretical_spectrum.mz)):
+            raise IndexError(
+                'Stored theoretical match index is outside the plotted spectrum: '
+                f'max index={ref_idx.max(initial=-1)}, '
+                f'spectrum size={len(shifted_theoretical_spectrum.mz)}'
+            )
+
+        if np.any(exp_idx < 0) or np.any(exp_idx >= len(self.experimental_spectrum.mz)):
+            raise IndexError(
+                'Stored experimental match index is outside the experimental spectrum: '
+                f'max index={exp_idx.max(initial=-1)}, '
+                f'spectrum size={len(self.experimental_spectrum.mz)}'
+            )
+
+        # Sorting by theoretical index is optional for display/export, but the
+        # same permutation must be applied to both arrays.
+        match_order = np.argsort(ref_idx)
+        ref_idx = ref_idx[match_order]
+        exp_idx = exp_idx[match_order]
 
         # Minimum index for ax_lo
         min_exp_idx_lo_plot = np.searchsorted(self.experimental_spectrum.mz, shifted_theoretical_spectrum.mz[0], side="left")
@@ -919,9 +1004,19 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         print(parity_plot_data)
 
-        # Generate spectra only with matched peaks
-        self.matched_theoretical_spectrum = Spectrum(self.theoretical_spectrum.mz[ref_idx], self.theoretical_spectrum.intensities[ref_idx], metadata={'id': 'experimental', 'precursor_mz': 0.0})
-        self.matched_experimental_spectrum = Spectrum(self.experimental_spectrum.mz[exp_idx], self.experimental_spectrum.intensities[exp_idx], metadata={'id': 'experimental', 'precursor_mz': 0.0})
+        # Generate spectra containing only the matched peaks. ref_idx indexes
+        # shifted_theoretical_spectrum, not self.theoretical_spectrum. In mixture
+        # solving mode those spectra can have different numbers of peaks.
+        self.matched_theoretical_spectrum = Spectrum(
+            shifted_theoretical_spectrum.mz[ref_idx].copy(),
+            shifted_theoretical_spectrum.intensities[ref_idx].copy(),
+            metadata={'id': 'theoretical', 'precursor_mz': 0.0},
+        )
+        self.matched_experimental_spectrum = Spectrum(
+            self.experimental_spectrum.mz[exp_idx].copy(),
+            self.experimental_spectrum.intensities[exp_idx].copy(),
+            metadata={'id': 'experimental', 'precursor_mz': 0.0},
+        )
 
         self.plot_canvas.ax_hi.vlines(self.experimental_spectrum.mz[exp_idx], [0],
                      experimental_gain * self.experimental_spectrum.intensities[exp_idx],
