@@ -779,6 +779,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.centroid_spacing_difference,
             self.experimental_spectrum_path,
             self.theoretical_spectrum,
+            self.experimental_spectrum,
             self.matched_theoretical_spectrum,
             self.matched_experimental_spectrum,
             filename,

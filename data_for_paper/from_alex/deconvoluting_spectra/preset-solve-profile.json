@@ -12,16 +12,16 @@
     "searchWindowWidget": 1,
     "spectrumTypeWidget": 1,
     "centroidingAlgorithmWidget": 1,
-    "inputFrameLength": 21,
+    "inputFrameLength": 5,
     "inputPolyOrder": 2,
-    "inputSnRatio": "0.2",
+    "inputSnRatio": "0.8",
     "inputCentroidSeparation": "0.1",
-    "inputCentroidPeakWidth": "0.3",
+    "inputCentroidPeakWidth": "0.8",
     "inputCentroidSpacingDifference": "1.5",
-    "mixtureModeWidget": 0,
-    "inputFormulaCompoundA": "HgBr3",
-    "inputFormulaCompoundB": "HgClBrI",
-    "inputFractionCompoundA": "0.500",
+    "mixtureModeWidget": 1,
+    "inputFormulaCompoundA": "HgClBr2",
+    "inputFormulaCompoundB": "HgCl2I",
+    "inputFractionCompoundA": "0.530",
     "inputFractionCompoundB": "",
     "inputChargeCompoundA": 1,
     "inputChargeCompoundB": 1,
@@ -29,12 +29,7 @@
         {
             "formula": "HgBr3",
             "fraction": 0.3,
-            "charge": 1.0
-        },
-        {
-            "formula": "HgClBrI",
-            "fraction": 0.7,
-            "charge": 1.0
+            "charge": 1
         }
     ]
 }

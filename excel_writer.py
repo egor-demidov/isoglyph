@@ -54,6 +54,7 @@ def write_data_to_excel(result: SearchResult,
                         centroid_spacing_difference: float,
                         experimental_spectrum_path: Path,
                         theoretical_spectrum: Spectrum,
+                        experimental_spectrum: Spectrum,
                         matched_theoretical_spectrum: Spectrum,
                         matched_experimental_spectrum: Spectrum,
                         filename: str,
@@ -197,19 +198,23 @@ def write_data_to_excel(result: SearchResult,
             # Write spectra to a separate worksheet
             worksheet = writer.sheets["Spectra"]
             worksheet.merge_range(f'A1:B1',
-                                  f'Full theoretical spectrum', bold_center)
+                                  f'Full experimental spectrum', bold_center)
             worksheet.merge_range(f'C1:D1',
-                                  f'Matched theoretical spectrum', bold_center)
+                                  f'Full theoretical spectrum', bold_center)
             worksheet.merge_range(f'E1:F1',
+                                  f'Matched theoretical spectrum', bold_center)
+            worksheet.merge_range(f'G1:H1',
                                   f'Matched experimental spectrum', bold_center)
-            worksheet.set_column("A:F", 20)
+            worksheet.set_column("A:H", 20)
 
+            # Write full experimental spectrum
+            write_spectrum(worksheet, 'A', 'B', experimental_spectrum, bold, number_fmt)
             # Write full theoretical spectrum
-            write_spectrum(worksheet, 'A', 'B', theoretical_spectrum, bold, number_fmt)
+            write_spectrum(worksheet, 'C', 'D', theoretical_spectrum, bold, number_fmt)
             # Write matched theoretical spectrum
-            write_spectrum(worksheet, 'C', 'D', matched_theoretical_spectrum, bold, number_fmt)
+            write_spectrum(worksheet, 'E', 'F', matched_theoretical_spectrum, bold, number_fmt)
             # Write matched experimental spectrum
-            write_spectrum(worksheet, 'E', 'F', matched_experimental_spectrum, bold, number_fmt)
+            write_spectrum(worksheet, 'G', 'H', matched_experimental_spectrum, bold, number_fmt)
 
     except PermissionError:
         # TODO: add handling (if the file if open, it can not be overwritten)
