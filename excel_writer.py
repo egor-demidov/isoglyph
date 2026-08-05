@@ -45,6 +45,7 @@ def write_data_to_excel(result: SearchResult,
                         search_window_max: float,
                         search_window_width: float,
                         tolerance: float,
+                        estimate_background: bool,
                         spectrum_type_centroid: bool,
                         centroiding_hi_res: bool,
                         sn_ratio: float,
@@ -105,44 +106,46 @@ def write_data_to_excel(result: SearchResult,
             worksheet.write(f'B{general_inputs_offset + 5}', min_abs_intensity_experimental, number_fmt)
             worksheet.write(f'A{general_inputs_offset + 6}', 'Tolerance, amu')
             worksheet.write(f'B{general_inputs_offset + 6}', tolerance, number_fmt)
-            worksheet.write(f'A{general_inputs_offset + 7}', 'Search window type')
-            worksheet.write(f'B{general_inputs_offset + 7}', 'absolute bounds' if search_window_absolute else 'window width')
+            worksheet.write(f'A{general_inputs_offset + 7}', 'Estimate background')
+            worksheet.write(f'B{general_inputs_offset + 7}', 'yes' if estimate_background else 'no')
+            worksheet.write(f'A{general_inputs_offset + 8}', 'Search window type')
+            worksheet.write(f'B{general_inputs_offset + 8}', 'absolute bounds' if search_window_absolute else 'window width')
             if search_window_absolute:
-                worksheet.write(f'A{general_inputs_offset + 8}', 'Minimum, amu')
-                worksheet.write(f'B{general_inputs_offset + 8}', search_window_min, number_fmt)
-                worksheet.write(f'A{general_inputs_offset + 9}', 'Maximum, amu')
-                worksheet.write(f'B{general_inputs_offset + 9}', search_window_max, number_fmt)
+                worksheet.write(f'A{general_inputs_offset + 9}', 'Minimum, amu')
+                worksheet.write(f'B{general_inputs_offset + 9}', search_window_min, number_fmt)
+                worksheet.write(f'A{general_inputs_offset + 10}', 'Maximum, amu')
+                worksheet.write(f'B{general_inputs_offset + 10}', search_window_max, number_fmt)
             else:
-                worksheet.write(f'A{general_inputs_offset + 8}', 'Width, amu')
-                worksheet.write(f'B{general_inputs_offset + 8}', search_window_width, number_fmt)
+                worksheet.write(f'A{general_inputs_offset + 9}', 'Width, amu')
+                worksheet.write(f'B{general_inputs_offset + 9}', search_window_width, number_fmt)
             window_type_offset = 1 if search_window_absolute else 0
-            worksheet.write(f'A{general_inputs_offset + window_type_offset + 9}', 'Spectrum type')
-            worksheet.write(f'B{general_inputs_offset + window_type_offset + 9}',
+            worksheet.write(f'A{general_inputs_offset + window_type_offset + 10}', 'Spectrum type')
+            worksheet.write(f'B{general_inputs_offset + window_type_offset + 10}',
                             'centroid' if spectrum_type_centroid else 'profile')
             if not spectrum_type_centroid:
-                worksheet.write(f'A{general_inputs_offset + window_type_offset + 10}', 'Signal to noise ratio')
-                worksheet.write(f'B{general_inputs_offset + window_type_offset + 10}', sn_ratio, number_fmt)
-                worksheet.write(f'A{general_inputs_offset + window_type_offset + 11}', 'S.G. frame length')
-                worksheet.write(f'B{general_inputs_offset + window_type_offset + 11}', sg_frame_length)
-                worksheet.write(f'A{general_inputs_offset + window_type_offset + 12}', 'S.G. polynomial order')
-                worksheet.write(f'B{general_inputs_offset + window_type_offset + 12}', sg_poly_order)
-                worksheet.write(f'A{general_inputs_offset + window_type_offset + 13}', 'Centroiding algorithm')
+                worksheet.write(f'A{general_inputs_offset + window_type_offset + 11}', 'Signal to noise ratio')
+                worksheet.write(f'B{general_inputs_offset + window_type_offset + 11}', sn_ratio, number_fmt)
+                worksheet.write(f'A{general_inputs_offset + window_type_offset + 12}', 'S.G. frame length')
+                worksheet.write(f'B{general_inputs_offset + window_type_offset + 12}', sg_frame_length)
+                worksheet.write(f'A{general_inputs_offset + window_type_offset + 13}', 'S.G. polynomial order')
+                worksheet.write(f'B{general_inputs_offset + window_type_offset + 13}', sg_poly_order)
+                worksheet.write(f'A{general_inputs_offset + window_type_offset + 14}', 'Centroiding algorithm')
                 algorithm = 'hi-res' if centroiding_hi_res else 'iterative'
-                worksheet.write(f'B{general_inputs_offset + window_type_offset + 13}', algorithm)
+                worksheet.write(f'B{general_inputs_offset + window_type_offset + 14}', algorithm)
 
                 if centroiding_hi_res:
-                    worksheet.write(f'A{general_inputs_offset + window_type_offset + 14}', 'Peak separation, amu')
-                    worksheet.write(f'B{general_inputs_offset + window_type_offset + 14}', centroid_separation, number_fmt)
+                    worksheet.write(f'A{general_inputs_offset + window_type_offset + 15}', 'Peak separation, amu')
+                    worksheet.write(f'B{general_inputs_offset + window_type_offset + 15}', centroid_separation, number_fmt)
                 else:
-                    worksheet.write(f'A{general_inputs_offset + window_type_offset + 14}', 'Peak width, amu')
-                    worksheet.write(f'B{general_inputs_offset + window_type_offset + 14}', centroid_peak_width,
+                    worksheet.write(f'A{general_inputs_offset + window_type_offset + 15}', 'Peak width, amu')
+                    worksheet.write(f'B{general_inputs_offset + window_type_offset + 15}', centroid_peak_width,
                                     number_fmt)
-                    worksheet.write(f'A{general_inputs_offset + window_type_offset + 15}', 'Spacing difference, amu')
-                    worksheet.write(f'B{general_inputs_offset + window_type_offset + 15}', centroid_spacing_difference,
+                    worksheet.write(f'A{general_inputs_offset + window_type_offset + 16}', 'Spacing difference, amu')
+                    worksheet.write(f'B{general_inputs_offset + window_type_offset + 16}', centroid_spacing_difference,
                                     number_fmt)
 
             # Write compound lines
-            compound_lines_offset = 11
+            compound_lines_offset = 12
             if search_window_absolute:
                 compound_lines_offset += 1
             if not spectrum_type_centroid:
@@ -187,6 +190,11 @@ def write_data_to_excel(result: SearchResult,
             worksheet.write(f'B{candidate_stats_offset+9}', result.shift, number_fmt)
             worksheet.write(f'A{candidate_stats_offset+10}', 'Average mass, amu')
             worksheet.write(f'B{candidate_stats_offset+10}', average_mass, number_fmt)
+            worksheet.write(f'A{candidate_stats_offset+11}', 'Background signal')
+            if estimate_background:
+                worksheet.write(f'B{candidate_stats_offset+11}', result.experimental_background, number_fmt)
+            else:
+                worksheet.write(f'B{candidate_stats_offset+11}', 'N/A')
 
             buf = io.BytesIO()
             fig.savefig(buf, format="png", dpi=150)

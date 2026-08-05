@@ -811,6 +811,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.search_window_max,
             self.search_window_width,
             self.tolerance,
+            self.estimate_background,
             self.spectrum_type_centroid,
             self.centroiding_hi_res,
             self.sn_ratio,
@@ -1056,8 +1057,6 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.plot_canvas.ax_right.plot([0, max_value], [0, max_value], '--k')
         self.plot_canvas.ax_right.plot(parity_plot_data[:, 0], parity_plot_data[:, 1], 'ok')
 
-        print(parity_plot_data)
-
         # Generate spectra containing only the matched peaks. ref_idx indexes
         # shifted_theoretical_spectrum, not self.theoretical_spectrum. In mixture
         # solving mode those spectra can have different numbers of peaks.
@@ -1154,6 +1153,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             experimental_gain = search_results[idx].experimental_gain
             parity_plot_rsq = search_results[idx].parity_plot_rsq
             area_ratio = search_results[idx].area_ratio
+            experimental_background = search_results[idx].experimental_background
 
             if self.find_mixture_mode:
                 shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
@@ -1185,7 +1185,13 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.textOutput.append(f'  Inverse scaling factor [1 / k]: {1.0 / experimental_gain:.03e}')
             # self.textOutput.append(f'  Shift scan range: {min_shift:.03f}:{tolerance}:{max_shift:.03f} amu')
             self.textOutput.append(f'  Shift applied to theoretical spectrum: {shift:.03f} amu')
-            self.textOutput.append(f'  Average mass: {np.dot(shifted_theoretical_spectrum.mz, shifted_theoretical_spectrum.intensities / np.sum(shifted_theoretical_spectrum.intensities)):.03f} amu\n')
+            self.textOutput.append(f'  Average mass: {np.dot(shifted_theoretical_spectrum.mz, shifted_theoretical_spectrum.intensities / np.sum(shifted_theoretical_spectrum.intensities)):.03f} amu')
+            if self.estimate_background:
+                self.textOutput.append(
+                    f'  Background signal: {experimental_background:.03f}\n')
+            else:
+                self.textOutput.append(
+                    f'  Background signal: N/A\n')
 
         self.plotted_result_idx = 0
         self.plot_search_result(0)
