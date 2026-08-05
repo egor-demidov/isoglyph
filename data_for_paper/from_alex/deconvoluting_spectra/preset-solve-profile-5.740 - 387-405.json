@@ -1,0 +1,36 @@
+{
+    "checkSubtractBackground": 1,
+    "inputCandidates": 5,
+    "inputMinIntensityExperimental": "0.01",
+    "inputMinIntensityTheoretical": "0.01",
+    "inputPath": "/Users/egor/PycharmProjects/mass-spec-processing/data_for_paper/from_alex/deconvoluting_spectra/874(5.740) - 387-405.tsv",
+    "inputPeakSeparation": "0.02",
+    "inputTolerance": "0.1",
+    "inputWindowWidth": "10",
+    "inputWindowMin": "380",
+    "inputWindowMax": "460",
+    "inputLinear": false,
+    "searchWindowWidget": 1,
+    "spectrumTypeWidget": 1,
+    "centroidingAlgorithmWidget": 1,
+    "inputFrameLength": 11,
+    "inputPolyOrder": 2,
+    "inputSnRatio": "0.8",
+    "inputCentroidSeparation": "0.1",
+    "inputCentroidPeakWidth": "0.01",
+    "inputCentroidSpacingDifference": "1.5",
+    "mixtureModeWidget": 1,
+    "inputFormulaCompoundA": "HgClBr2",
+    "inputFormulaCompoundB": "HgCl2I",
+    "inputFractionCompoundA": "0.188",
+    "inputFractionCompoundB": "",
+    "inputChargeCompoundA": 1,
+    "inputChargeCompoundB": 1,
+    "compoundLines": [
+        {
+            "formula": "HgBr3",
+            "fraction": 0.3,
+            "charge": 1
+        }
+    ]
+}
