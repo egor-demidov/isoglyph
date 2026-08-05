@@ -233,8 +233,10 @@ class SearchWorker(QObject):
                     experimental_backgrounds[i] = alpha
 
                     matched_experimental_background_corrected = matched_experimental - alpha
+                    peaks_to_mask = matched_experimental_background_corrected < 0
+                    matched_experimental_background_corrected[peaks_to_mask] = 0.0
 
-                    if alpha < 0.0 or beta < 0.0:
+                    if beta < 0.0:
                         cosine_scores[i] = np.nan
                         continue
 
