@@ -17,6 +17,7 @@ class SearchResult:
     cosine_score: float
     weighted_score: float
     experimental_gain: float
+    experimental_background: float
     parity_plot_rsq: float
     area_ratio: float
     match: Match

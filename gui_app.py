@@ -46,7 +46,7 @@ from excel_writer import write_data_to_excel, SearchResult
 # TO RUN WITH MEANINGFUL ERROR MESSAGES ON WINDOWS:
 # python -X faulthandler .\gui_app.py
 
-VERSION_STRING = '1.9'
+VERSION_STRING = '1.10'
 
 class MplCanvas(FigureCanvasQTAgg):
 
@@ -105,6 +105,7 @@ class SearchWorker(QObject):
                  search_window_width: float,
                  tolerance: float,
                  n_candidates: int,
+                 estimate_background: bool,
                  spectrum_type_centroid: bool,
                  sn_ratio: float,
                  sg_poly_order: int,
@@ -125,6 +126,7 @@ class SearchWorker(QObject):
         self.search_window_width = search_window_width
         self.tolerance = tolerance
         self.n_candidates = n_candidates
+        self.estimate_background = estimate_background
 
         self.sn_ratio = sn_ratio
         self.sg_poly_order = sg_poly_order
@@ -154,6 +156,7 @@ class SearchWorker(QObject):
         cosine_scores = np.zeros(shifts.shape)
         match_counts = np.zeros(shifts.shape, dtype=np.int64)
         experimental_gains = np.zeros(shifts.shape)
+        experimental_backgrounds = np.zeros(shifts.shape)
         area_ratios = np.zeros(shifts.shape)
         rsqs = np.zeros(shifts.shape)
         matches = [None] * shifts.shape[0]
@@ -197,6 +200,7 @@ class SearchWorker(QObject):
                 exp_idx = np.array(exp_idx, dtype=np.int64)
 
                 if len(ref_idx) == 0:
+                    cosine_scores[i] = np.nan
                     continue
 
                 # Store the index mapping as soon as a valid peak pairing is
@@ -211,33 +215,69 @@ class SearchWorker(QObject):
                 matched_theoretical = shifted_theoretical_spectrum.intensities[ref_idx]
                 matched_experimental = self.experimental_spectrum.intensities[exp_idx]
 
+                if self.estimate_background:
+                    mean_matched_experimental = np.mean(matched_experimental)
+                    mean_matched_theoretical = np.mean(matched_theoretical)
+
+                    # Estimate and subtract background
+                    beta_denominator = np.sum((matched_theoretical - mean_matched_theoretical) ** 2.0)
+                    if beta_denominator == 0.0:
+                        cosine_scores[i] = np.nan
+                        continue
+
+                    beta = (
+                        np.sum((matched_theoretical - mean_matched_theoretical) * (matched_experimental - mean_matched_experimental)) /
+                        beta_denominator
+                    )
+                    alpha = mean_matched_experimental - beta * mean_matched_theoretical
+                    experimental_backgrounds[i] = alpha
+
+                    matched_experimental_background_corrected = matched_experimental - alpha
+
+                    if alpha < 0.0 or beta < 0.0:
+                        cosine_scores[i] = np.nan
+                        continue
+
+                else:
+                    beta_denominator = np.sum(matched_theoretical ** 2.0)
+                    if beta_denominator == 0.0:
+                        cosine_scores[i] = np.nan
+                        continue
+
+                    beta = (
+                            np.sum(matched_theoretical * matched_experimental) /
+                            beta_denominator
+                    )
+                    experimental_backgrounds[i] = np.nan
+
+                    matched_experimental_background_corrected = matched_experimental
+
+                    if beta < 0.0:
+                        cosine_scores[i] = np.nan
+                        continue
+
+                gain = 1.0 / beta
+                experimental_gains[i] = gain
+
                 theoretical_norm = np.linalg.norm(matched_theoretical)
-                experimental_norm = np.linalg.norm(matched_experimental)
+                experimental_norm = np.linalg.norm(matched_experimental_background_corrected)
                 if theoretical_norm == 0.0 or experimental_norm == 0.0:
+                    cosine_scores[i] = np.nan
                     continue
 
                 # Custom way to compute cosine score
                 cosine_scores[i] = (
-                    np.dot(matched_experimental, matched_theoretical)
-                    / theoretical_norm
-                    / experimental_norm
+                        np.dot(matched_experimental_background_corrected, matched_theoretical)
+                        / theoretical_norm
+                        / experimental_norm
                 )
-
-                gain_denominator = np.sum(matched_experimental ** 2.0)
-                if gain_denominator == 0.0:
-                    continue
-
-                gain = (
-                    np.sum(matched_experimental * matched_theoretical)
-                    / gain_denominator
-                )
-                experimental_gains[i] = gain
 
                 theoretical_matched_peak_area = np.sum(matched_theoretical)
                 if theoretical_matched_peak_area == 0.0:
+                    cosine_scores[i] = np.nan
                     continue
 
-                experimental_matched_peak_area = gain * np.sum(matched_experimental)
+                experimental_matched_peak_area = gain * np.sum(matched_experimental_background_corrected)
                 area_ratios[i] = (
                     experimental_matched_peak_area
                     / theoretical_matched_peak_area
@@ -245,7 +285,7 @@ class SearchWorker(QObject):
 
                 parity_plot_data = np.zeros((shifted_theoretical_spectrum.intensities.shape[0], 2))
                 parity_plot_data[:, 0] = shifted_theoretical_spectrum.intensities
-                parity_plot_data[ref_idx, 1] = gain * matched_experimental
+                parity_plot_data[ref_idx, 1] = gain * matched_experimental_background_corrected
 
                 parity_plot_order = np.argsort(parity_plot_data[:, 0])
                 parity_plot_data[:, :] = parity_plot_data[parity_plot_order, :]
@@ -300,6 +340,7 @@ class SearchWorker(QObject):
                 cosine_score=cosine_scores[i],
                 weighted_score=weighted_scores[i],
                 experimental_gain=experimental_gains[i],
+                experimental_background=experimental_backgrounds[i],
                 parity_plot_rsq=rsqs[i],
                 area_ratio=area_ratios[i],
                 match=matches[i]
@@ -426,6 +467,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         # Component: (id, getter, setter)
         self.inputMap = {
+            'checkSubtractBackground'        : (lambda : int(self.checkSubtractBackground.isChecked()), lambda i : self.checkSubtractBackground.setChecked(bool(i))),
             'inputCandidates'                : (self.inputCandidates.value, self.inputCandidates.setValue),
             'inputMinIntensityExperimental'  : (self.inputMinIntensityExperimental.text, self.inputMinIntensityExperimental.setText),
             'inputMinIntensityTheoretical'   : (self.inputMinIntensityTheoretical.text, self.inputMinIntensityTheoretical.setText),
@@ -876,6 +918,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         parity_plot_rsq = self.search_results[idx].parity_plot_rsq
         weighted_score = self.search_results[idx].weighted_score
         scaling_factor = self.search_results[idx].experimental_gain
+        background = self.search_results[idx].experimental_background
         inverse_scaling_factor = 1.0 / scaling_factor
         shift = self.search_results[idx].shift
         tolerance = self.search_results[idx].tolerance
@@ -924,6 +967,10 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.outputCandidateInverseScalingFactor.setText(f'{inverse_scaling_factor:.03e}')
         self.outputCandidateShift.setText(f'{shift:.03f}')
         self.outputCandidateAverageMass.setText(f'{average_mass:.03f}')
+        if self.estimate_background:
+            self.outputCandidateBackground.setText(f'{background:.03f}')
+        else:
+            self.outputCandidateBackground.setText(f'N/A')
 
         # Reuse the exact index mapping produced during the search. These
         # indices refer to shifted_theoretical_spectrum and experimental_spectrum,
@@ -985,9 +1032,15 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             # if max(exp_idx) > max_profile_exp_idx_lo_plot:
             #     max_profile_exp_idx_lo_plot = max(exp_idx)
 
+
+        if self.estimate_background:
+            corrected_matched_experimental_spectrum = self.experimental_spectrum.intensities[exp_idx] - background
+        else:
+            corrected_matched_experimental_spectrum = self.experimental_spectrum.intensities[exp_idx]
+
         parity_plot_data = np.zeros((shifted_theoretical_spectrum.intensities.shape[0], 2))
         parity_plot_data[:, 0] = shifted_theoretical_spectrum.intensities
-        parity_plot_data[ref_idx, 1] = experimental_gain * self.experimental_spectrum.intensities[exp_idx]
+        parity_plot_data[ref_idx, 1] = experimental_gain * corrected_matched_experimental_spectrum
 
         parity_plot_order = np.argsort(parity_plot_data[:, 0])
 
@@ -1015,12 +1068,12 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         )
         self.matched_experimental_spectrum = Spectrum(
             self.experimental_spectrum.mz[exp_idx].copy(),
-            self.experimental_spectrum.intensities[exp_idx].copy(),
+            corrected_matched_experimental_spectrum.copy(),
             metadata={'id': 'experimental', 'precursor_mz': 0.0},
         )
 
         self.plot_canvas.ax_hi.vlines(self.experimental_spectrum.mz[exp_idx], [0],
-                     experimental_gain * self.experimental_spectrum.intensities[exp_idx],
+                     experimental_gain * corrected_matched_experimental_spectrum,
                      colors='red', alpha=0.5, linewidth=3.0)
         if self.find_mixture_mode:
             self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
@@ -1036,9 +1089,16 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.plot_canvas.ax_lo.plot(self.profile_spectrum.mz[min_profile_exp_idx_lo_plot:max_profile_exp_idx_lo_plot+1],
                                         experimental_gain * self.profile_spectrum.intensities[min_profile_exp_idx_lo_plot:max_profile_exp_idx_lo_plot+1], '-k')
 
-        self.plot_canvas.ax_lo.vlines(self.experimental_spectrum.mz[min_exp_idx_lo_plot:max_exp_idx_lo_plot+1], [0],
-                     experimental_gain * self.experimental_spectrum.intensities[min_exp_idx_lo_plot:max_exp_idx_lo_plot+1],
+        if self.estimate_background:
+            self.plot_canvas.ax_lo.vlines(self.experimental_spectrum.mz[min_exp_idx_lo_plot:max_exp_idx_lo_plot+1], [0],
+                     experimental_gain * (self.experimental_spectrum.intensities[min_exp_idx_lo_plot:max_exp_idx_lo_plot+1] - background),
                      colors='red', alpha=0.5, linewidth=3.0)
+        else:
+            self.plot_canvas.ax_lo.vlines(self.experimental_spectrum.mz[min_exp_idx_lo_plot:max_exp_idx_lo_plot + 1],
+                                          [0],
+                                          experimental_gain * (self.experimental_spectrum.intensities[
+                                                               min_exp_idx_lo_plot:max_exp_idx_lo_plot + 1]),
+                                          colors='red', alpha=0.5, linewidth=3.0)
 
         if self.find_mixture_mode:
             self.plot_canvas.ax_lo.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
@@ -1252,12 +1312,15 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.textOutput.append('  ERROR loading experimental spectrum (parsing numeric values). Aborting...\n')
             return
 
+        self.estimate_background = self.checkSubtractBackground.isChecked()
+
         # Validation of user inputs passed, save...
         self.save_defaults()
 
         # Worder thread starts here...
         self.thread = QThread()
         self.worker = SearchWorker(
+            estimate_background=self.estimate_background,
             theoretical_spectrum=self.theoretical_spectrum,
             experimental_spectrum=self.experimental_spectrum,
             search_window_absolute=self.search_window_absolute,

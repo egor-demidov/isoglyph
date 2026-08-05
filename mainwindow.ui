@@ -62,9 +62,9 @@
                <property name="geometry">
                 <rect>
                  <x>0</x>
-                 <y>0</y>
-                 <width>638</width>
-                 <height>868</height>
+                 <y>-243</y>
+                 <width>610</width>
+                 <height>1023</height>
                 </rect>
                </property>
                <property name="sizePolicy">
@@ -175,7 +175,7 @@
                        </property>
                       </widget>
                      </item>
-                     <item row="7" column="0" colspan="2">
+                     <item row="8" column="0" colspan="2">
                       <widget class="QTabWidget" name="searchWindowWidget">
                        <property name="sizePolicy">
                         <sizepolicy hsizetype="Expanding" vsizetype="Minimum">
@@ -247,7 +247,7 @@
                        </widget>
                       </widget>
                      </item>
-                     <item row="8" column="0" colspan="2">
+                     <item row="9" column="0" colspan="2">
                       <widget class="QTabWidget" name="spectrumTypeWidget">
                        <property name="sizePolicy">
                         <sizepolicy hsizetype="Expanding" vsizetype="Minimum">
@@ -425,7 +425,7 @@
                        </widget>
                       </widget>
                      </item>
-                     <item row="9" column="0" colspan="2">
+                     <item row="10" column="0" colspan="2">
                       <widget class="QTabWidget" name="mixtureModeWidget">
                        <property name="currentIndex">
                         <number>1</number>
@@ -466,8 +466,8 @@
                              <rect>
                               <x>0</x>
                               <y>0</y>
-                              <width>562</width>
-                              <height>81</height>
+                              <width>517</width>
+                              <height>97</height>
                              </rect>
                             </property>
                             <property name="sizePolicy">
@@ -618,14 +618,14 @@
                        </widget>
                       </widget>
                      </item>
-                     <item row="10" column="0">
+                     <item row="11" column="0">
                       <widget class="QLabel" name="label_9">
                        <property name="text">
                         <string>Experimental plot scale</string>
                        </property>
                       </widget>
                      </item>
-                     <item row="10" column="1">
+                     <item row="11" column="1">
                       <widget class="QWidget" name="widget_2" native="true">
                        <layout class="QHBoxLayout" name="horizontalLayout">
                         <item>
@@ -661,14 +661,14 @@
                        </layout>
                       </widget>
                      </item>
-                     <item row="11" column="0">
+                     <item row="12" column="0">
                       <widget class="QLabel" name="label_10">
                        <property name="text">
                         <string>Search progress</string>
                        </property>
                       </widget>
                      </item>
-                     <item row="11" column="1">
+                     <item row="12" column="1">
                       <widget class="QProgressBar" name="progressBar">
                        <property name="value">
                         <number>0</number>
@@ -691,6 +691,42 @@
                            <string>Load preset</string>
                           </property>
                          </widget>
+                        </item>
+                       </layout>
+                      </widget>
+                     </item>
+                     <item row="7" column="0">
+                      <widget class="QLabel" name="label_35">
+                       <property name="text">
+                        <string>Estimate and subtract background</string>
+                       </property>
+                      </widget>
+                     </item>
+                     <item row="7" column="1">
+                      <widget class="QWidget" name="widget_5" native="true">
+                       <layout class="QHBoxLayout" name="horizontalLayout_5">
+                        <item>
+                         <widget class="QCheckBox" name="checkSubtractBackground">
+                          <property name="text">
+                           <string/>
+                          </property>
+                          <property name="checked">
+                           <bool>true</bool>
+                          </property>
+                         </widget>
+                        </item>
+                        <item>
+                         <spacer name="horizontalSpacer_4">
+                          <property name="orientation">
+                           <enum>Qt::Orientation::Horizontal</enum>
+                          </property>
+                          <property name="sizeHint" stdset="0">
+                           <size>
+                            <width>40</width>
+                            <height>20</height>
+                           </size>
+                          </property>
+                         </spacer>
                         </item>
                        </layout>
                       </widget>
@@ -854,8 +890,8 @@
                 <rect>
                  <x>0</x>
                  <y>0</y>
-                 <width>953</width>
-                 <height>828</height>
+                 <width>956</width>
+                 <height>789</height>
                 </rect>
                </property>
                <layout class="QGridLayout" name="gridLayout">
@@ -998,6 +1034,16 @@
                   </property>
                  </widget>
                 </item>
+                <item row="4" column="0">
+                 <widget class="QLabel" name="label_36">
+                  <property name="text">
+                   <string>Background</string>
+                  </property>
+                 </widget>
+                </item>
+                <item row="4" column="1">
+                 <widget class="QLineEdit" name="outputCandidateBackground"/>
+                </item>
                </layout>
               </widget>
              </widget>
@@ -1018,7 +1064,7 @@
      <x>0</x>
      <y>0</y>
      <width>1703</width>
-     <height>21</height>
+     <height>26</height>
     </rect>
    </property>
   </widget>
