@@ -7,7 +7,12 @@ from PyQt6.QtWidgets import QLineEdit, QSpinBox, QFileDialog, QMessageBox
 matplotlib.use('qtagg')
 
 from PyQt6 import QtWidgets, uic
-from PyQt6.QtCore import QSettings, QObject, QThread, pyqtSignal
+from PyQt6.QtCore import QSettings, QObject, QThread, QUrl, pyqtSignal
+from PyQt6.QtNetwork import (
+    QNetworkAccessManager,
+    QNetworkReply,
+    QNetworkRequest,
+)
 
 from MainWindow import Ui_MainWindow
 
@@ -27,6 +32,7 @@ from deconvolution import Spectrum as dc_Spectrum
 from deconvolution import MixedSpectrum as dc_MixedSpectrum
 
 from CentroidedPlotDialog import CentroidedPlotDialog
+from UpdateDialog import UpdateDialog
 
 PYI = False
 if PYI:
@@ -46,7 +52,43 @@ from excel_writer import write_data_to_excel, SearchResult
 # TO RUN WITH MEANINGFUL ERROR MESSAGES ON WINDOWS:
 # python -X faulthandler .\gui_app.py
 
-VERSION_STRING = '1.10'
+VERSION_MAJOR = 1
+VERSION_MINOR = 9
+ROOT_URL = 'https://www.edemidov.com/'
+VERSION_URL = '/mass-spec-processing/versions.json'
+VERSION_STRING = f'{VERSION_MAJOR}.{VERSION_MINOR}'
+
+
+class JsonClient(QObject):
+    succeeded = pyqtSignal(object)
+    failed = pyqtSignal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.manager = QNetworkAccessManager(self)
+
+    def get(self, url: QUrl):
+        request = QNetworkRequest(url)
+        request.setRawHeader(b"Accept", b"application/json")
+
+        reply = self.manager.get(request)
+        reply.finished.connect(lambda: self._handle_reply(reply))
+
+    def _handle_reply(self, reply: QNetworkReply):
+        try:
+            if reply.error() != QNetworkReply.NetworkError.NoError:
+                self.failed.emit(reply.errorString())
+                return
+
+            raw_data = bytes(reply.readAll())
+            data = json.loads(raw_data.decode("utf-8"))
+            self.succeeded.emit(data)
+
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            self.failed.emit(f"Invalid JSON response: {error}")
+
+        finally:
+            reply.deleteLater()
 
 class MplCanvas(FigureCanvasQTAgg):
 
@@ -467,6 +509,11 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         self.plotted_result_idx = 0
 
+        # Check for updates
+        self.json_client = JsonClient(self)
+        self.json_client.get(QUrl(ROOT_URL).resolved(QUrl(VERSION_URL)))
+        self.json_client.succeeded.connect(self.handle_version_json)
+
         # Component: (id, getter, setter)
         self.inputMap = {
             'checkSubtractBackground'        : (lambda : int(self.checkSubtractBackground.isChecked()), lambda i : self.checkSubtractBackground.setChecked(bool(i))),
@@ -511,6 +558,11 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         self.layout_row_count = 2
         self.load_compound_lines()
+
+    def handle_version_json(self, data):
+        if data[0]['major'] > VERSION_MAJOR or (data[0]['major'] == VERSION_MAJOR and data[0]['minor'] > VERSION_MINOR):
+            update_dialog = UpdateDialog(self, QUrl(ROOT_URL).resolved(QUrl(data[0]['release-notes'])))
+            update_dialog.exec()
 
     def ask_save_json(self, parent=None):
         default_path = Path.cwd() / 'preset.json'
