@@ -4,6 +4,8 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
+from matplotlib.lines import Line2D
+
 
 plt.rcParams.update({
     "font.size": 12,        # default text size
@@ -98,10 +100,11 @@ HgClBrI_conf_data = load_data("NTP_data_processed_HgClBrI_confirmation.xlsx")
 HgClNO3I_conf_data = load_data("NTP_data_processed_HgClNO3I_confirmation.xlsx")
 
 fig, axs = plt.subplot_mosaic([
+    ['L', 'L', 'L'],
     ['A', 'A', 'A'],
     ['B', 'B', 'B']
-], figsize=(10, 8), gridspec_kw={
-        "height_ratios": [1, 1],  # top row twice as tall
+], figsize=(10, 9), gridspec_kw={
+        "height_ratios": [1, 20, 20],  # top row twice as tall
 })
 
 # ax.set_yscale('log')
@@ -114,8 +117,8 @@ def plot_search_dataset(ax, HgCl2I_data, HgClBrI_data, HgClNO3I_data, labels, zo
 
     scale_change_idx = np.argmin(np.abs(HgCl2I_data['experimental_mz'] - scale_change_loc))
 
-    height = 2.0 * np.max(HgCl2I_data['matched_experimental_intensity']) * 1.2
-    height2 = 2.0 * np.max(HgClBrI_data['matched_experimental_intensity']) * 1.2
+    height = 2.0 * np.max(HgCl2I_data['matched_experimental_intensity']) * 1.1
+    height2 = 2.0 * np.max(HgClBrI_data['matched_experimental_intensity']) * 1.1
 
     ax2 = ax.twinx()
 
@@ -130,47 +133,52 @@ def plot_search_dataset(ax, HgCl2I_data, HgClBrI_data, HgClNO3I_data, labels, zo
     ax2.vlines(HgClNO3I_data['theoretical_mz'] + HgClNO3I_data['shift'], height2 - HgClNO3I_data['theoretical_intensity'] * np.max(HgClNO3I_data['matched_experimental_intensity']), [height2], color='tab:blue')
 
     ax.text(
-        np.mean(HgCl2I_data['matched_experimental_mz']),
-        height / 2.0,
-        f's = {HgCl2I_data['weighted_score']:.03f}',
+        np.mean(HgCl2I_data['matched_experimental_mz']) - 0.25*(np.max(HgCl2I_data['matched_experimental_mz']) - np.min(HgCl2I_data['matched_experimental_mz'])),
+        height * 0.5,
+        f'I',
         va='center',
         ha='center',
+        fontsize=16,
         bbox={
             "facecolor": "white",
             "edgecolor": "black",
             "linewidth": 1,
-            "alpha": 0.6,
-            "boxstyle": "square,pad=0.3",
+            "alpha": 0.7,
+            "boxstyle": "circle,pad=0.3",
         },
     )
 
     ax2.text(
-        np.mean(HgClNO3I_data['matched_experimental_mz']),
-        height2 / 2.0,
-        f's = {HgClNO3I_data['weighted_score']:.03f}',
+        np.mean(HgClNO3I_data['matched_experimental_mz']) - 0.25 * (
+                    np.max(HgClNO3I_data['matched_experimental_mz']) - np.min(HgClNO3I_data['matched_experimental_mz'])),
+        height2 * 0.5,
+        f'II',
         va='center',
         ha='center',
+        fontsize=16,
         bbox={
             "facecolor": "white",
             "edgecolor": "black",
             "linewidth": 1,
-            "alpha": 0.6,
-            "boxstyle": "square,pad=0.3",
+            "alpha": 0.7,
+            "boxstyle": "circle,pad=0.3",
         },
     )
 
     ax2.text(
-        np.mean(HgClBrI_data['matched_experimental_mz']),
-        height2 / 2.0,
-        f's = {HgClBrI_data['weighted_score']:.03f}',
+        np.mean(HgClBrI_data['matched_experimental_mz']) - 0.25 * (
+                np.max(HgClBrI_data['matched_experimental_mz']) - np.min(HgClBrI_data['matched_experimental_mz'])),
+        height2 * 0.5,
+        f'III',
         va='center',
         ha='center',
+        fontsize=16,
         bbox={
             "facecolor": "white",
             "edgecolor": "black",
             "linewidth": 1,
-            "alpha": 0.6,
-            "boxstyle": "square,pad=0.3",
+            "alpha": 0.7,
+            "boxstyle": "circle,pad=0.3",
         },
     )
 
@@ -214,10 +222,61 @@ def plot_search_dataset(ax, HgCl2I_data, HgClBrI_data, HgClNO3I_data, labels, zo
         fontsize=16
     )
 
+    ax.set_ylabel('Signal')
+    ax2.set_ylabel('Signal')
+    ax.set_xlabel('$m/z$')
+
 plot_search_dataset(axs['A'], HgCl2I_data, HgClBrI_data, HgClNO3I_data,
                     labels=["$\\rm HgClI + 35.5\\ amu$", "$\\rm HgClI + 62.7\\ amu$", "$\\rm HgClI + 79.7\\ amu$"], zoom_label=True, letter='(a)')
 plot_search_dataset(axs['B'], HgCl2I_conf_data, HgClBrI_conf_data, HgClNO3I_conf_data,
                     labels=["$\\rm HgCl_2I$", "$\\rm HgClBrI$", "$\\rm HgClNO_3I$"], zoom_label=False, letter='(b)')
+
+
+# legend_handles = [
+#     Line2D(
+#         [0], [0],
+#         color="red",
+#         linewidth=2,
+#         label="Experimental spectrum",
+#     ),
+#     Line2D(
+#         [0], [0],
+#         color="tab:blue",
+#         linewidth=2,
+#         label="Theoretical spectrum",
+#     ),
+#     Line2D(
+#         [0], [0],
+#         color="gold",
+#         linewidth=6,
+#         alpha=0.4,
+#         label="Matched peaks",
+#     ),
+# ]
+
+legend_handles = [
+    Line2D([0], [0], marker="|", linestyle="none",
+           markersize=18, markeredgewidth=2, color="red",
+           label="Experimental spectrum"),
+    Line2D([0], [0], marker="|", linestyle="none",
+           markersize=18, markeredgewidth=2, color="tab:blue",
+           label="Theoretical spectrum"),
+    Line2D([0], [0], marker="|", linestyle="none",
+           markersize=18, markeredgewidth=6, color="gold", alpha=0.4,
+           label="Matched peaks"),
+]
+
+axs["L"].axis("off")
+
+axs["L"].legend(
+    handles=legend_handles,
+    loc="center",
+    ncol=3,
+    frameon=False,
+    handlelength=2.5,
+    columnspacing=2.5,
+    bbox_to_anchor=(0.5, -1.6),
+)
 
 # for sm_ax, data, data_search in zip(
 #         (axs['B'], axs['C'], axs['D']),
@@ -237,4 +296,6 @@ plot_search_dataset(axs['B'], HgCl2I_conf_data, HgClBrI_conf_data, HgClNO3I_conf
 #     )
 
 plt.tight_layout()
+plt.savefig('figure_search.png', dpi=300)
+plt.savefig('figure_search.pdf')
 plt.show()
