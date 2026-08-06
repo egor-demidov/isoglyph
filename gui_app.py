@@ -54,8 +54,8 @@ from excel_writer import write_data_to_excel, SearchResult
 
 VERSION_MAJOR = 1
 VERSION_MINOR = 9
-ROOT_URL = 'https://www.edemidov.com/'
-VERSION_URL = '/mass-spec-processing/versions.json'
+ROOT_URL = 'https://raw.githubusercontent.com/'
+VERSION_URL = '/egor-demidov/mass-spec-processing-releases/refs/heads/main/versions.json'
 VERSION_STRING = f'{VERSION_MAJOR}.{VERSION_MINOR}'
 
 
@@ -560,9 +560,27 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.load_compound_lines()
 
     def handle_version_json(self, data):
+        self.latest_major_version = data[0]['major']
+        self.latest_minor_version = data[0]['minor']
+
         if data[0]['major'] > VERSION_MAJOR or (data[0]['major'] == VERSION_MAJOR and data[0]['minor'] > VERSION_MINOR):
-            update_dialog = UpdateDialog(self, QUrl(ROOT_URL).resolved(QUrl(data[0]['release-notes'])))
-            update_dialog.exec()
+
+            # Check if version has been skipped
+            skipped_major_version = self.settings.value('skipped_major_version', 0, type=int)
+            skipped_minor_version = self.settings.value('skipped_minor_version', 0, type=int)
+
+            if data[0]['major'] > skipped_major_version or (
+                    data[0]['major'] == skipped_major_version and data[0]['minor'] > skipped_minor_version):
+
+                update_dialog = UpdateDialog(self.handle_skip_version, self,
+                                             QUrl(ROOT_URL).resolved(QUrl(data[0]['release-notes'])),
+                                             QUrl(data[0]['download-link']))
+                update_dialog.exec()
+
+    def handle_skip_version(self, dialog):
+        self.settings.setValue('skipped_major_version', self.latest_major_version)
+        self.settings.setValue('skipped_minor_version', self.latest_minor_version)
+        dialog.close()
 
     def ask_save_json(self, parent=None):
         default_path = Path.cwd() / 'preset.json'
