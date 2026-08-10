@@ -269,10 +269,10 @@ def write_data_to_excel(result: SearchResult,
                 # Write full experimental spectrum
                 write_spectrum(worksheet, 'A', 'B', experimental_spectrum, bold, number_fmt)
                 # Write full theoretical spectrum
-                write_mixed_spectrum(worksheet, 'C', 'D', 'E', compound_lines[i].formula,
+                write_mixed_spectrum(worksheet, 'C', 'D', 'E', compound_lines[0].formula,
                                      theoretical_compound_a_spectrum, theoretical_compound_b_spectrum, bold, number_fmt)
                 # Write matched theoretical spectrum
-                write_mixed_spectrum(worksheet, 'F', 'G', 'H', compound_lines[i].formula,
+                write_mixed_spectrum(worksheet, 'F', 'G', 'H', compound_lines[0].formula,
                                      matched_compound_a_spectrum, matched_compound_b_spectrum, bold, number_fmt)
                 # Write matched experimental spectrum
                 write_spectrum(worksheet, 'I', 'J', matched_experimental_spectrum, bold, number_fmt)

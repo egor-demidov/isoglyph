@@ -30,6 +30,16 @@ def get_numeric_value(summary_df, name):
 
     return shift
 
+def get_compound_A(summary_df):
+    shift_rows = summary_df.index[
+        summary_df.iloc[:, 0].astype(str).str.strip().eq('Compound')
+    ]
+
+    if len(shift_rows) == 0:
+        raise ValueError(f"No Compound row found in the first sheet")
+
+    return summary_df.iloc[shift_rows[0]+1, 0]
+
 def load_data(path: Path):
     summary_df = pd.read_excel(
         path,
@@ -42,6 +52,7 @@ def load_data(path: Path):
     weighted_score = get_numeric_value(summary_df, 'Weighted score')
     scaling_factor = get_numeric_value(summary_df, 'Scaling factor')
     background = get_numeric_value(summary_df, 'Background signal')
+    compound_name = get_compound_A(summary_df)
 
     # Read spectra
     df = pd.read_excel(
@@ -49,7 +60,6 @@ def load_data(path: Path):
         sheet_name="Spectra",
         header=[0, 1],  # Row 1: spectrum name; row 2: m/z or intensity
     )
-
 
     def read_spectrum(df: pd.DataFrame, name: str) -> tuple[np.ndarray, np.ndarray]:
         """Extract one spectrum and remove rows with missing values."""
@@ -65,16 +75,34 @@ def load_data(path: Path):
         return mz, intensity
 
 
+    def read_mixed_spectrum(df: pd.DataFrame, name: str, compound_name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+
+        frac_key = f'frac. {compound_name}'
+
+        """Extract one spectrum and remove rows with missing values."""
+        spectrum = (
+            df[name][["m/z", "intensity", frac_key]]
+            .apply(pd.to_numeric, errors="coerce")
+            .dropna()
+        )
+
+        mz = spectrum["m/z"].to_numpy(dtype=float)
+        intensity = spectrum["intensity"].to_numpy(dtype=float)
+        frac = spectrum[frac_key].to_numpy(dtype=float)
+
+        return mz, intensity, frac
+
+
     experimental_mz, experimental_intensity = read_spectrum(
         df, "Full experimental spectrum"
     )
 
-    theoretical_mz, theoretical_intensity = read_spectrum(
-        df, "Full theoretical spectrum"
+    theoretical_mz, theoretical_intensity, theoretical_frac = read_mixed_spectrum(
+        df, "Full theoretical spectrum", compound_name
     )
 
-    matched_theoretical_mz, matched_theoretical_intensity = read_spectrum(
-        df, "Matched theoretical spectrum"
+    matched_theoretical_mz, matched_theoretical_intensity, matched_theoretical_frac = read_mixed_spectrum(
+        df, "Matched theoretical spectrum", compound_name
     )
 
     matched_experimental_mz, matched_experimental_intensity = read_spectrum(
@@ -86,8 +114,10 @@ def load_data(path: Path):
         'experimental_intensity': experimental_intensity,
         'theoretical_mz': theoretical_mz,
         'theoretical_intensity': theoretical_intensity,
+        'theoretical_frac': theoretical_frac,
         'matched_theoretical_mz': matched_theoretical_mz,
         'matched_theoretical_intensity': matched_theoretical_intensity,
+        'matched_theoretical_frac': matched_theoretical_frac,
         'matched_experimental_mz': matched_experimental_mz,
         'matched_experimental_intensity': matched_experimental_intensity,
         'shift': shift,
@@ -100,6 +130,7 @@ def load_data(path: Path):
 
 
 HgClBr2_HgCl2I_1_218 = load_data("1.218/HgClBr2_HgCl2I_processed.xlsx")
+HgBr3_HgClBrI_1_218 = load_data("1.218/HgBr3_HgClBrI_processed.xlsx")
 
 fig1, axs1 = plt.subplot_mosaic([
     ['L', 'L', 'L'],
@@ -143,8 +174,15 @@ def plot_search_dataset(ax, data, label_locs, labels, letter, sigal_ceiling=None
 
     ax.vlines(data['matched_experimental_mz'], [0], [height], color='gold', linewidth=4, alpha=0.4)
 
+    margin = 0.03 * np.max(data['theoretical_intensity']) * np.max(data['matched_experimental_intensity'])
+    comp_a_baseline = height - data['theoretical_frac'] * data['theoretical_intensity'] * np.max(data['matched_experimental_intensity'])
+    comp_b_baseline = comp_a_baseline - (1.0 - data['theoretical_frac']) * data['theoretical_intensity'] * np.max(data['matched_experimental_intensity'])
+
     ax.vlines(exp_mz, [0], exp_int, color='red')
-    ax.vlines(data['theoretical_mz'] + data['shift'], height - data['theoretical_intensity'] * np.max(data['matched_experimental_intensity']), [height], color='tab:blue')
+    ax.vlines(data['theoretical_mz'] + data['shift'], comp_a_baseline, [height], color='tab:blue')
+    ax.vlines(data['theoretical_mz'] + data['shift'], comp_a_baseline - margin, comp_a_baseline,
+              color='white')
+    ax.vlines(data['theoretical_mz'] + data['shift'], comp_b_baseline - margin, comp_a_baseline - margin, color='purple')
 
     if extra_data_scale_orig is not None:
         for extra_data in extra_data_scale_orig:
