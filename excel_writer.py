@@ -4,6 +4,7 @@ import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 from dataclasses import dataclass
 from deconvolution import Match
+from deconvolution import MixedSpectrum as dc_MixedSpectrum
 from gui_processing_logic import CompoundLine
 from pathlib import Path
 from matchms import Spectrum
@@ -31,6 +32,17 @@ def write_spectrum(worksheet, col1, col2, spectrum, bold, number_fmt):
     for i in range(len(spectrum.mz)):
         worksheet.write(f'{col1}{3 + i}', spectrum.mz[i], number_fmt)
         worksheet.write(f'{col2}{3 + i}', spectrum.intensities[i], number_fmt)
+
+def write_mixed_spectrum(worksheet, col1, col2, col3, compound_a_formula,
+                         spectrum1, spectrum2, bold, number_fmt):
+
+    worksheet.write(f'{col1}2', 'm/z', bold)
+    worksheet.write(f'{col2}2', 'intensity', bold)
+    worksheet.write(f'{col3}2', f'frac. {compound_a_formula}', bold)
+    for i in range(len(spectrum1.mz)):
+        worksheet.write(f'{col1}{3 + i}', spectrum1.mz[i], number_fmt)
+        worksheet.write(f'{col2}{3 + i}', spectrum1.intensities[i] + spectrum2.intensities[i], number_fmt)
+        worksheet.write(f'{col3}{3 + i}', spectrum1.intensities[i] / (spectrum1.intensities[i] + spectrum2.intensities[i]), number_fmt)
 
 # TODO: include solved mixture in excel output
 def write_data_to_excel(result: SearchResult,
@@ -63,11 +75,21 @@ def write_data_to_excel(result: SearchResult,
                         matched_experimental_spectrum: Spectrum,
                         filename: str,
                         # Mixture solver parameters
-                        find_mixture_mode: bool
+                        find_mixture_mode: bool,
+                        theoretical_compound_a_spectrum: Spectrum,
+                        theoretical_compound_b_spectrum: Spectrum,
+                        matched_compound_a_spectrum: Spectrum,
+                        matched_compound_b_spectrum: Spectrum
                     ):
 
     try:
-        with pd.ExcelWriter(filename, engine='xlsxwriter') as writer:
+        with pd.ExcelWriter(filename,
+                            engine='xlsxwriter',
+                            engine_kwargs={
+                                "options": {
+                                    "nan_inf_to_errors": True
+                                }
+                            }) as writer:
 
             workbook = writer.book
 
@@ -212,24 +234,48 @@ def write_data_to_excel(result: SearchResult,
 
             # Write spectra to a separate worksheet
             worksheet = writer.sheets["Spectra"]
-            worksheet.merge_range(f'A1:B1',
-                                  f'Full experimental spectrum', bold_center)
-            worksheet.merge_range(f'C1:D1',
-                                  f'Full theoretical spectrum', bold_center)
-            worksheet.merge_range(f'E1:F1',
-                                  f'Matched theoretical spectrum', bold_center)
-            worksheet.merge_range(f'G1:H1',
-                                  f'Matched experimental spectrum', bold_center)
-            worksheet.set_column("A:H", 20)
 
-            # Write full experimental spectrum
-            write_spectrum(worksheet, 'A', 'B', experimental_spectrum, bold, number_fmt)
-            # Write full theoretical spectrum
-            write_spectrum(worksheet, 'C', 'D', theoretical_spectrum, bold, number_fmt)
-            # Write matched theoretical spectrum
-            write_spectrum(worksheet, 'E', 'F', matched_theoretical_spectrum, bold, number_fmt)
-            # Write matched experimental spectrum
-            write_spectrum(worksheet, 'G', 'H', matched_experimental_spectrum, bold, number_fmt)
+            if find_mixture_mode:
+                worksheet.merge_range(f'A1:B1',
+                                      f'Full experimental spectrum', bold_center)
+                worksheet.merge_range(f'C1:D1',
+                                      f'Full theoretical spectrum', bold_center)
+                worksheet.merge_range(f'E1:F1',
+                                      f'Matched theoretical spectrum', bold_center)
+                worksheet.merge_range(f'G1:H1',
+                                      f'Matched experimental spectrum', bold_center)
+                worksheet.set_column("A:H", 20)
+
+                # Write full experimental spectrum
+                write_spectrum(worksheet, 'A', 'B', experimental_spectrum, bold, number_fmt)
+                # Write full theoretical spectrum
+                write_spectrum(worksheet, 'C', 'D', theoretical_spectrum, bold, number_fmt)
+                # Write matched theoretical spectrum
+                write_spectrum(worksheet, 'E', 'F', matched_theoretical_spectrum, bold, number_fmt)
+                # Write matched experimental spectrum
+                write_spectrum(worksheet, 'G', 'H', matched_experimental_spectrum, bold, number_fmt)
+
+            else:
+                worksheet.merge_range(f'A1:B1',
+                                      f'Full experimental spectrum', bold_center)
+                worksheet.merge_range(f'C1:E1',
+                                      f'Full theoretical spectrum', bold_center)
+                worksheet.merge_range(f'F1:H1',
+                                      f'Matched theoretical spectrum', bold_center)
+                worksheet.merge_range(f'I1:J1',
+                                      f'Matched experimental spectrum', bold_center)
+                worksheet.set_column("A:J", 20)
+
+                # Write full experimental spectrum
+                write_spectrum(worksheet, 'A', 'B', experimental_spectrum, bold, number_fmt)
+                # Write full theoretical spectrum
+                write_mixed_spectrum(worksheet, 'C', 'D', 'E', compound_lines[i].formula,
+                                     theoretical_compound_a_spectrum, theoretical_compound_b_spectrum, bold, number_fmt)
+                # Write matched theoretical spectrum
+                write_mixed_spectrum(worksheet, 'F', 'G', 'H', compound_lines[i].formula,
+                                     matched_compound_a_spectrum, matched_compound_b_spectrum, bold, number_fmt)
+                # Write matched experimental spectrum
+                write_spectrum(worksheet, 'I', 'J', matched_experimental_spectrum, bold, number_fmt)
 
     except PermissionError:
         # TODO: add handling (if the file if open, it can not be overwritten)

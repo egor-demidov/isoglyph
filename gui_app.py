@@ -924,7 +924,11 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.matched_theoretical_spectrum,
             self.matched_experimental_spectrum,
             filename,
-            self.find_mixture_mode
+            self.find_mixture_mode,
+            (self.shifted_compound_a_spectrum if not self.find_mixture_mode else None),
+            (self.shifted_compound_b_spectrum if not self.find_mixture_mode else None),
+            (self.matched_compound_a_spectrum if not self.find_mixture_mode else None),
+            (self.matched_compound_b_spectrum if not self.find_mixture_mode else None)
         )
 
         if not result:
@@ -1039,7 +1043,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
                 self.compound_a_fraction,
                 self.tolerance,
             )
-            shifted_compound_a_spectrum, shifted_compound_b_spectrum = \
+            self.shifted_compound_a_spectrum, self.shifted_compound_b_spectrum = \
                 align_compounds_to_mixed_spectrum(
                     source_compound_a,
                     source_compound_b,
@@ -1049,10 +1053,10 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
             # Scale component contributions after projecting both compounds onto
             # the exact mixed-spectrum index grid.
-            shifted_compound_a_spectrum.intensity *= self.compound_a_fraction
-            shifted_compound_b_spectrum.intensity *= (1.0 - self.compound_a_fraction)
-            shifted_compound_a_spectrum = shifted_compound_a_spectrum.to_matchms_spectrum()
-            shifted_compound_b_spectrum = shifted_compound_b_spectrum.to_matchms_spectrum()
+            self.shifted_compound_a_spectrum.intensity *= self.compound_a_fraction
+            self.shifted_compound_b_spectrum.intensity *= (1.0 - self.compound_a_fraction)
+            self.shifted_compound_a_spectrum = self.shifted_compound_a_spectrum.to_matchms_spectrum()
+            self.shifted_compound_b_spectrum = self.shifted_compound_b_spectrum.to_matchms_spectrum()
 
         average_mass = np.dot(shifted_theoretical_spectrum.mz, shifted_theoretical_spectrum.intensities / np.sum(shifted_theoretical_spectrum.intensities))
 
@@ -1106,6 +1110,18 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         match_order = np.argsort(ref_idx)
         ref_idx = ref_idx[match_order]
         exp_idx = exp_idx[match_order]
+
+        if not self.find_mixture_mode:
+            self.matched_compound_a_spectrum = Spectrum(
+                self.shifted_compound_a_spectrum.mz[ref_idx].copy(),
+                self.shifted_compound_a_spectrum.intensities[ref_idx].copy(),
+                metadata={'id': 'experimental', 'precursor_mz': 0.0},
+            )
+            self.matched_compound_b_spectrum = Spectrum(
+                self.shifted_compound_b_spectrum.mz[ref_idx].copy(),
+                self.shifted_compound_b_spectrum.intensities[ref_idx].copy(),
+                metadata={'id': 'experimental', 'precursor_mz': 0.0},
+            )
 
         # Minimum index for ax_lo
         min_exp_idx_lo_plot = np.searchsorted(self.experimental_spectrum.mz, shifted_theoretical_spectrum.mz[0], side="left")
@@ -1175,10 +1191,10 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         if self.find_mixture_mode:
             self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
         else:
-            self.plot_canvas.ax_hi.vlines(shifted_compound_a_spectrum.mz, [0],
-                                          shifted_compound_a_spectrum.intensities, colors='blue')
-            self.plot_canvas.ax_hi.vlines(shifted_compound_a_spectrum.mz, shifted_compound_a_spectrum.intensities,
-                                          shifted_compound_b_spectrum.intensities + shifted_compound_a_spectrum.intensities, colors='cyan')
+            self.plot_canvas.ax_hi.vlines(self.shifted_compound_a_spectrum.mz, [0],
+                                          self.shifted_compound_a_spectrum.intensities, colors='blue')
+            self.plot_canvas.ax_hi.vlines(self.shifted_compound_a_spectrum.mz, self.shifted_compound_a_spectrum.intensities,
+                                          self.shifted_compound_b_spectrum.intensities + self.shifted_compound_a_spectrum.intensities, colors='cyan')
 
 
         # Plot profile on ax_lo, if available
@@ -1200,10 +1216,10 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         if self.find_mixture_mode:
             self.plot_canvas.ax_lo.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
         else:
-            self.plot_canvas.ax_lo.vlines(shifted_compound_a_spectrum.mz, [0],
-                                          shifted_compound_a_spectrum.intensities, colors='blue')
-            self.plot_canvas.ax_lo.vlines(shifted_compound_a_spectrum.mz, shifted_compound_a_spectrum.intensities,
-                                          shifted_compound_b_spectrum.intensities + shifted_compound_a_spectrum.intensities,
+            self.plot_canvas.ax_lo.vlines(self.shifted_compound_a_spectrum.mz, [0],
+                                          self.shifted_compound_a_spectrum.intensities, colors='blue')
+            self.plot_canvas.ax_lo.vlines(self.shifted_compound_a_spectrum.mz, self.shifted_compound_a_spectrum.intensities,
+                                          self.shifted_compound_b_spectrum.intensities + self.shifted_compound_a_spectrum.intensities,
                                           colors='cyan')
 
         self.update_ax_lo_scale()
@@ -1259,13 +1275,13 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
                 shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
                 compound_label = self.theoretical_spectrum.get('id')
             else:
-                shifted_compound_a_spectrum = dc_Spectrum.from_matchms_spectrum(
+                self.shifted_compound_a_spectrum = dc_Spectrum.from_matchms_spectrum(
                     shift_spectrum(self.compound_a_spectrum, shift))
-                shifted_compound_b_spectrum = dc_Spectrum.from_matchms_spectrum(
+                self.shifted_compound_b_spectrum = dc_Spectrum.from_matchms_spectrum(
                     shift_spectrum(self.compound_b_spectrum, shift))
                 shifted_theoretical_spectrum = mix_spectra(
-                    shifted_compound_a_spectrum,
-                    shifted_compound_b_spectrum,
+                    self.shifted_compound_a_spectrum,
+                    self.shifted_compound_b_spectrum,
                     self.compound_a_fraction,
                     self.tolerance,
                 ).to_matchms_spectrum()
