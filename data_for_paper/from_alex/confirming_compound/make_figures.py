@@ -103,14 +103,25 @@ HgI3_strong_data = load_data("888(1.441)_processed.xlsx")
 HgI3_weak_data = load_data("891(1.258)_processed.xlsx")
 HgI3_mixed_profile_spectrum = load_data('868(1.352)_HgI3_processed.xlsx')
 HgBrI2_mixed_profile_spectrum = load_data('868(1.352)_HgBrI2_processed.xlsx')
+HgI3_orbitrap_spectrum = load_data('Orbitrap_air_spec__4_4-2-26(1.67)_HgI3_processed.xlsx')
+HgBrI2_orbitrap_spectrum = load_data('Orbitrap_air_spec__4_4-2-26(1.67)_HgBrI2_processed.xlsx')
+HgClI2_orbitrap_spectrum = load_data('Orbitrap_air_spec__4_4-2-26(1.67)_HgClI2_processed.xlsx')
+HgI3_profile = np.loadtxt('868(1.352) - HgI3.tsv', delimiter='\t', skiprows=1)
 
-fig, axs = plt.subplot_mosaic([
+fig1, axs1 = plt.subplot_mosaic([
     ['L', 'L', 'L'],
     ['A', 'A', 'A'],
     ['B', 'B', 'B'],
-    ['C', 'C', 'C']
-], figsize=(10, 13), gridspec_kw={
-        "height_ratios": [3/2, 20, 20, 20],  # top row twice as tall
+], figsize=(10, 9), gridspec_kw={
+        "height_ratios": [1, 20, 20],  # top row twice as tall
+})
+
+fig2, axs2 = plt.subplot_mosaic([
+    ['L', 'L', 'L', '.'],
+    ['A', 'A', 'A', 'C'],
+    ['B', 'B', 'B', 'B'],
+], figsize=(13, 9), gridspec_kw={
+        "height_ratios": [1, 20, 20],  # top row twice as tall
 })
 
 # ax.set_yscale('log')
@@ -120,9 +131,10 @@ fig, axs = plt.subplot_mosaic([
 
 def plot_search_dataset(ax, data, label_locs, labels, letter, sigal_ceiling=None, xlim=None, number_matches=False, parity_plot_inset=True,
                         extra_data_scale_orig=None, extra_data_scale_zoomed=None, scale_change_loc=None, signal_sc_ceiling=None, second_ax_side='left', mz_margin=0.0,
-                        parity_plot_inset_sc=True, label_locs_sc=None, labels_sc=None):
+                        parity_plot_inset_sc=True, label_locs_sc=None, labels_sc=None, inset_pos=[0.6, 0.4, 0.5, 0.5], inset_sc_pos=[[0.1, 0.4, 0.5, 0.5]]):
 
     height = 2.0 * np.max(data['matched_experimental_intensity']) * 1.1
+    ax.ticklabel_format(axis='y', style='sci', scilimits=(0, 0))
 
     if scale_change_loc is not None:
         scale_change_idx = np.argmin(np.abs(data['experimental_mz'] - scale_change_loc))
@@ -158,8 +170,13 @@ def plot_search_dataset(ax, data, label_locs, labels, letter, sigal_ceiling=None
                       color='tab:blue')
 
     if extra_data_scale_zoomed is not None:
-        for extra_data in extra_data_scale_zoomed:
-            ax2 = ax.twinx()
+        ax2 = ax.twinx()
+        ax2.ticklabel_format(axis='y', style='sci', scilimits=(0, 0))
+
+        extra_height = 2.0 * np.max(np.concat([extra_data['matched_experimental_intensity'] for extra_data in extra_data_scale_zoomed])) * 1.1
+        ax2.vlines(exp_mz_sc, [0], exp_int_sc, color='red')
+
+        for i, extra_data in enumerate(extra_data_scale_zoomed):
 
             if second_ax_side == 'left':
                 # Put primary axis on the RIGHT
@@ -170,10 +187,9 @@ def plot_search_dataset(ax, data, label_locs, labels, letter, sigal_ceiling=None
                 ax2.yaxis.tick_left()
                 ax2.yaxis.set_label_position("left")
 
-            extra_height = 2.0 * np.max(extra_data['matched_experimental_intensity']) * 1.1
-            ax2.vlines(extra_data['matched_experimental_mz'] + mz_margin, [0], [extra_height], color='gold', linewidth=4, alpha=0.4)
-
-            ax2.vlines(exp_mz_sc, [0], exp_int_sc, color='red')
+            ax2.vlines(extra_data['matched_experimental_mz'] + mz_margin, [0], [extra_height], color='gold',
+                       linewidth=4,
+                       alpha=0.4)
             ax2.vlines(extra_data['theoretical_mz'] + extra_data['shift'] + mz_margin,
                       extra_height - extra_data['theoretical_intensity'] * np.max(extra_data['matched_experimental_intensity']), [extra_height],
                       color='tab:blue')
@@ -192,8 +208,8 @@ def plot_search_dataset(ax, data, label_locs, labels, letter, sigal_ceiling=None
             top_ax2.set_xticks(np.array(label_locs_sc)+mz_margin)
             top_ax2.set_xticklabels(labels_sc)
 
-        if parity_plot_inset_sc:
-                axins2 = ax2.inset_axes([0.1, 0.4, 0.5, 0.5])
+            if parity_plot_inset_sc:
+                axins2 = ax2.inset_axes(inset_sc_pos[i])
                 axins2.set_box_aspect(1)
                 axins2.set_xticks([])
                 axins2.set_yticks([])
@@ -218,7 +234,7 @@ def plot_search_dataset(ax, data, label_locs, labels, letter, sigal_ceiling=None
                 axins2.yaxis.label.set_path_effects(outline)
 
     if parity_plot_inset:
-        axins = ax.inset_axes([0.6, 0.4, 0.5, 0.5])
+        axins = ax.inset_axes(inset_pos)
         axins.set_box_aspect(1)
         axins.set_xticks([])
         axins.set_yticks([])
@@ -290,30 +306,41 @@ def plot_search_dataset(ax, data, label_locs, labels, letter, sigal_ceiling=None
                        zip(ax.get_xticklabels(), ax.get_xticks())])
         # print(ax.get_xticks())
         # truncated_ticks = ax.get_xticks() >= xlim[0]+mz_margin
-        ax.set_xticks(ax.get_xticks())
-        ax.set_xticklabels(tick_labels)
+        ax.set_xticks(ax.get_xticks()[1:-1])
+        ax.set_xticklabels(tick_labels[1:-1])
 
         ax.axvline(scale_change_loc, color='k', linewidth=1)
 
         ax2.set_ylabel('Signal')
 
-plot_search_dataset(axs['A'], HgI3_strong_data,
+plot_search_dataset(axs1['A'], HgI3_strong_data,
                     label_locs=[582],
                     labels=["$\\rm HgI_3$"], letter='(a)', sigal_ceiling=3.0e3,
                     xlim=(565, 605))
 
-plot_search_dataset(axs['B'], HgI3_weak_data,
+plot_search_dataset(axs1['B'], HgI3_weak_data,
                     label_locs=[582],
                     labels=["$\\rm HgI_3$"], letter='(b)', sigal_ceiling=1.0e3,
                     xlim=(565, 605))
 
-plot_search_dataset(axs['C'], HgI3_mixed_profile_spectrum,
+plot_search_dataset(axs2['A'], HgI3_mixed_profile_spectrum,
                     label_locs=[582],
-                    labels=["$\\rm HgI_3$"], letter='(c)', sigal_ceiling=1.0e4,
+                    labels=["$\\rm HgI_3$"], letter='(a)', sigal_ceiling=1.0e4,
                     xlim=(525, 605), extra_data_scale_zoomed=[HgBrI2_mixed_profile_spectrum], scale_change_loc=575,
                     signal_sc_ceiling=1.7e3, second_ax_side='left', mz_margin=15.0,
                     label_locs_sc=[534],
                     labels_sc=["$\\rm HgBrI_2$"])
+
+plot_search_dataset(axs2['B'], HgI3_orbitrap_spectrum,
+                    label_locs=[582],
+                    labels=["$\\rm HgI_3$"], letter='(c)', sigal_ceiling=1.0e6,
+                    xlim=(478, 615), extra_data_scale_zoomed=[HgBrI2_orbitrap_spectrum, HgClI2_orbitrap_spectrum], scale_change_loc=575,
+                    signal_sc_ceiling=1.5e5, second_ax_side='left', mz_margin=10.0,
+                    label_locs_sc=[534, 490],
+                    labels_sc=["$\\rm HgBrI_2$", "$\\rm HgClI_2$"], inset_pos=[0.65, 0.4, 0.5, 0.5],
+                    inset_sc_pos=[
+                        [0.35, 0.4, 0.5, 0.5], [0.01, 0.4, 0.5, 0.5]
+                    ])
 
 
 # legend_handles = [
@@ -350,17 +377,42 @@ legend_handles = [
            label="Matched peaks"),
 ]
 
-axs["L"].axis("off")
+def apply_legend(ax):
 
-axs["L"].legend(
-    handles=legend_handles,
-    loc="center",
-    ncol=3,
-    frameon=False,
-    handlelength=2.5,
-    columnspacing=2.5,
-    bbox_to_anchor=(0.5, -1.6),
-)
+    ax.axis("off")
+
+    ax.legend(
+        handles=legend_handles,
+        loc="center",
+        ncol=3,
+        frameon=False,
+        handlelength=2.5,
+        columnspacing=2.5,
+        bbox_to_anchor=(0.5, -1.6),
+    )
+
+apply_legend(axs1['L'])
+apply_legend(axs2['L'])
+
+axs2['C'].plot(HgI3_profile[:, 0], HgI3_profile[:, 1], '-k', linewidth=0.5)
+range = (HgI3_mixed_profile_spectrum['experimental_mz'] >= HgI3_profile[0, 0]) & (HgI3_mixed_profile_spectrum['experimental_mz'] <= HgI3_profile[-1, 0])
+scaling_factor = np.max(HgI3_profile[:, 1]) / np.max(HgI3_mixed_profile_spectrum['experimental_intensity'][range])
+
+axs2['C'].vlines(HgI3_mixed_profile_spectrum['experimental_mz'][range], [0], HgI3_mixed_profile_spectrum['experimental_intensity'][range] * scaling_factor, color='red')
+axs2['C'].set_ylim((0, 400))
+# axs2['C'].set_xticks([])
+axs2['C'].set_xlabel('$m/z$')
+axs2['C'].set_yticks([])
+axs2['C'].text(
+        0.08,
+        0.95,
+        '(b)',
+        transform=axs2['C'].transAxes,
+        ha="left",
+        va="top",
+        fontweight='semibold',
+        fontsize=16
+    )
 
 # for sm_ax, data, data_search in zip(
 #         (axs['B'], axs['C'], axs['D']),
@@ -379,7 +431,11 @@ axs["L"].legend(
 #         labelleft=False,
 #     )
 
-plt.tight_layout()
+fig1.tight_layout()
+fig2.tight_layout()
+
+fig1.savefig('figure_centroid.png', dpi=300)
+fig2.savefig('figure_profile.png', dpi=300)
 # plt.savefig('figure_search.png', dpi=300)
 # plt.savefig('figure_search.pdf')
 plt.show()

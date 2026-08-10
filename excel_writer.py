@@ -20,6 +20,8 @@ class SearchResult:
     experimental_background: float
     parity_plot_rsq: float
     area_ratio: float
+    sn_ratio: float
+    rms_mz_offset: float
     match: Match
 
 
@@ -188,13 +190,17 @@ def write_data_to_excel(result: SearchResult,
             worksheet.write_formula(f'B{candidate_stats_offset+8}', '=1/B6', auto_sci)
             worksheet.write(f'A{candidate_stats_offset+9}', 'Shift')
             worksheet.write(f'B{candidate_stats_offset+9}', result.shift, number_fmt)
-            worksheet.write(f'A{candidate_stats_offset+10}', 'Average mass, amu')
-            worksheet.write(f'B{candidate_stats_offset+10}', average_mass, number_fmt)
-            worksheet.write(f'A{candidate_stats_offset+11}', 'Background signal')
+            worksheet.write(f'A{candidate_stats_offset + 10}', 'Estimated signal to noise ratio:')
+            worksheet.write(f'B{candidate_stats_offset + 10}', result.sn_ratio, number_fmt)
+            worksheet.write(f'A{candidate_stats_offset + 11}', 'R.M.S. m/z offset')
+            worksheet.write(f'B{candidate_stats_offset + 11}', result.rms_mz_offset, number_fmt)
+            worksheet.write(f'A{candidate_stats_offset+12}', 'Average mass, amu')
+            worksheet.write(f'B{candidate_stats_offset+12}', average_mass, number_fmt)
+            worksheet.write(f'A{candidate_stats_offset+13}', 'Background signal')
             if estimate_background:
-                worksheet.write(f'B{candidate_stats_offset+11}', result.experimental_background, number_fmt)
+                worksheet.write(f'B{candidate_stats_offset+13}', result.experimental_background, number_fmt)
             else:
-                worksheet.write(f'B{candidate_stats_offset+11}', 'N/A')
+                worksheet.write(f'B{candidate_stats_offset+13}', 'N/A')
 
             buf = io.BytesIO()
             fig.savefig(buf, format="png", dpi=150)

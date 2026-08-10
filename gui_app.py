@@ -187,6 +187,22 @@ class SearchWorker(QObject):
 
         super().__init__()
 
+    def estimate_sn_ratio(self, matched_exp_idx):
+
+        matched_mz = self.experimental_spectrum.mz[matched_exp_idx]
+
+        keep = np.any(
+            np.abs(self.experimental_spectrum.mz[:, None] - matched_mz[None, :]) <= self.tolerance,
+            axis=1
+        )
+
+        keep[matched_exp_idx] = False
+
+        background_intensity = np.mean(self.experimental_spectrum.intensities[keep])
+        matched_intensity = np.mean(self.experimental_spectrum.intensities[matched_exp_idx])
+
+        return matched_intensity / background_intensity
+
     def search_for_match(self, theoretical_spectrum: Spectrum, dc_theoretical_spectrum: dc_MixedSpectrum):
         if self.search_window_absolute:
             shifts = np.arange(self.search_window_min - theoretical_spectrum.mz[0],
@@ -201,6 +217,8 @@ class SearchWorker(QObject):
         experimental_backgrounds = np.zeros(shifts.shape)
         area_ratios = np.zeros(shifts.shape)
         rsqs = np.zeros(shifts.shape)
+        rms_mz_peak_offsets = np.zeros(shifts.shape)
+        sn_ratios = np.zeros(shifts.shape)
         matches = [None] * shifts.shape[0]
 
         progress_update_period = int(len(shifts) / 100)
@@ -346,6 +364,12 @@ class SearchWorker(QObject):
                 # if area_ratios[i] < 0.5:
                 #     area_ratios[i] = 0.0
 
+                # Calculate peak offset statistics
+                rms_mz_peak_offsets[i] = np.sqrt(np.mean((shifted_theoretical_spectrum.mz[ref_idx] - self.experimental_spectrum.mz[exp_idx])**2.0))
+
+                # Calculate SN ratio
+                sn_ratios[i] = self.estimate_sn_ratio(exp_idx)
+
         weighted_scores = cosine_scores * area_ratios ** 3.0 * rsqs * (
                 np.asarray(match_counts, dtype=np.float64) / float(len(theoretical_spectrum.mz))) ** 3.0
         weighted_scores = np.nan_to_num(
@@ -387,6 +411,8 @@ class SearchWorker(QObject):
                 experimental_background=experimental_backgrounds[i],
                 parity_plot_rsq=rsqs[i],
                 area_ratio=area_ratios[i],
+                sn_ratio=sn_ratios[i],
+                rms_mz_offset=rms_mz_peak_offsets[i],
                 match=matches[i]
             ))
 
@@ -1226,6 +1252,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             parity_plot_rsq = search_results[idx].parity_plot_rsq
             area_ratio = search_results[idx].area_ratio
             experimental_background = search_results[idx].experimental_background
+            sn_ratio = search_results[idx].sn_ratio
+            rms_mz_offset = search_results[idx].rms_mz_offset
 
             if self.find_mixture_mode:
                 shifted_theoretical_spectrum = shift_spectrum(self.theoretical_spectrum, shift)
@@ -1258,6 +1286,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             # self.textOutput.append(f'  Shift scan range: {min_shift:.03f}:{tolerance}:{max_shift:.03f} amu')
             self.textOutput.append(f'  Shift applied to theoretical spectrum: {shift:.03f} amu')
             self.textOutput.append(f'  Average mass: {np.dot(shifted_theoretical_spectrum.mz, shifted_theoretical_spectrum.intensities / np.sum(shifted_theoretical_spectrum.intensities)):.03f} amu')
+            self.textOutput.append(f'  Signal to noise ratio: {sn_ratio:.03f}')
+            self.textOutput.append(f'  R.M.S. m/z offset: {rms_mz_offset:.03e} amu')
             if self.estimate_background:
                 self.textOutput.append(
                     f'  Background signal: {experimental_background:.03f}\n')
