@@ -131,13 +131,14 @@ def load_data(path: Path):
 
 HgClBr2_HgCl2I_1_218 = load_data("1.218/HgClBr2_HgCl2I_processed.xlsx")
 HgBr3_HgClBrI_1_218 = load_data("1.218/HgBr3_HgClBrI_processed.xlsx")
+HgBr2I_HgClI2_1_218 = load_data("1.218/HgBr2I_HgClI2_processed.xlsx")
 
 fig1, axs1 = plt.subplot_mosaic([
     ['L', 'L', 'L'],
     ['A', 'A', 'A'],
-    ['B', 'B', 'B'],
-], figsize=(10, 9), gridspec_kw={
-        "height_ratios": [1, 20, 20],  # top row twice as tall
+    ['B', 'C', 'D'],
+], figsize=(10, 8), gridspec_kw={
+        "height_ratios": [1, 20, 10],  # top row twice as tall
 })
 
 # ax.set_yscale('log')
@@ -145,9 +146,9 @@ fig1, axs1 = plt.subplot_mosaic([
 # ax.set_ylim((1000, 10000000))
 
 
-def plot_search_dataset(ax, data, label_locs, labels, letter, sigal_ceiling=None, xlim=None, number_matches=False, parity_plot_inset=True,
-                        extra_data_scale_orig=None, extra_data_scale_zoomed=None, scale_change_loc=None, signal_sc_ceiling=None, second_ax_side='left', mz_margin=0.0,
-                        parity_plot_inset_sc=True, label_locs_sc=None, labels_sc=None, inset_pos=[0.6, 0.4, 0.5, 0.5], inset_sc_pos=[[0.1, 0.4, 0.5, 0.5]]):
+def plot_search_dataset(ax, inset_ax, data, label_locs, labels, b_label_locs, b_labels, letter, sigal_ceiling=None, xlim=None, number_matches=False, parity_plot_inset=True,
+                        extra_data_scale_orig=None, extra_inset_axs=None, extra_data_scale_zoomed=None, scale_change_loc=None, signal_sc_ceiling=None, second_ax_side='left', mz_margin=0.0,
+                        parity_plot_inset_sc=True, label_locs_sc=None, labels_sc=None, inset_sc_pos=[[0.1, 0.4, 0.5, 0.5]]):
 
     height = 2.0 * np.max(data['matched_experimental_intensity']) * 1.1
     ax.ticklabel_format(axis='y', style='sci', scilimits=(0, 0))
@@ -178,19 +179,56 @@ def plot_search_dataset(ax, data, label_locs, labels, letter, sigal_ceiling=None
     comp_a_baseline = height - data['theoretical_frac'] * data['theoretical_intensity'] * np.max(data['matched_experimental_intensity'])
     comp_b_baseline = comp_a_baseline - (1.0 - data['theoretical_frac']) * data['theoretical_intensity'] * np.max(data['matched_experimental_intensity'])
 
-    ax.vlines(exp_mz, [0], exp_int, color='red')
+    ax.vlines(exp_mz, [0], exp_int, color='red', alpha=0.2)
+    ax.vlines(data['matched_experimental_mz'], [0], data['matched_experimental_intensity'], color='red')
     ax.vlines(data['theoretical_mz'] + data['shift'], comp_a_baseline, [height], color='tab:blue')
     ax.vlines(data['theoretical_mz'] + data['shift'], comp_a_baseline - margin, comp_a_baseline,
               color='white')
     ax.vlines(data['theoretical_mz'] + data['shift'], comp_b_baseline - margin, comp_a_baseline - margin, color='purple')
 
     if extra_data_scale_orig is not None:
-        for extra_data in extra_data_scale_orig:
+        for i, extra_data in enumerate(extra_data_scale_orig):
             extra_height = height
             ax.vlines(extra_data['matched_experimental_mz'], [0], [extra_height], color='gold', linewidth=4, alpha=0.4)
-            ax.vlines(extra_data['theoretical_mz'] + extra_data['shift'],
-                      extra_height - extra_data['theoretical_intensity'] * np.max(extra_data['matched_experimental_intensity']), [extra_height],
-                      color='tab:blue')
+
+            ax.vlines(extra_data['matched_experimental_mz'], [0], extra_data['matched_experimental_intensity'], color='red')
+            margin = 0.03 * np.max(extra_data['theoretical_intensity']) * np.max(extra_data['matched_experimental_intensity'])
+            comp_a_baseline = height - extra_data['theoretical_frac'] * extra_data['theoretical_intensity'] * np.max(
+                extra_data['matched_experimental_intensity'])
+            comp_b_baseline = comp_a_baseline - (1.0 - extra_data['theoretical_frac']) * extra_data[
+                'theoretical_intensity'] * np.max(extra_data['matched_experimental_intensity'])
+
+            # ax.vlines(exp_mz, [0], exp_int, color='red')
+            ax.vlines(extra_data['theoretical_mz'] + extra_data['shift'], comp_a_baseline, [height], color='tab:blue')
+            ax.vlines(extra_data['theoretical_mz'] + extra_data['shift'], comp_a_baseline - margin, comp_a_baseline,
+                      color='white')
+            ax.vlines(extra_data['theoretical_mz'] + extra_data['shift'], comp_b_baseline - margin, comp_a_baseline - margin,
+                      color='purple')
+
+            if extra_inset_axs:
+                axins2 = extra_inset_axs[i]
+                axins2.set_box_aspect(1)
+                axins2.set_xticks([])
+                axins2.set_yticks([])
+                axins2.set_aspect('equal', adjustable='box')
+                axins2.plot(extra_data['matched_theoretical_intensity'],
+                           (extra_data['matched_experimental_intensity'] - extra_data['background']) * extra_data['scaling_factor'],
+                           'ok')
+                axins2.plot([0, 1.15], [0, 1.15], '--k')
+                axins2.set_xlim((-0.1, 1.25))
+                axins2.set_ylim((-0.1, 1.25))
+                axins2.set_xlabel('Theoretical')
+                axins2.set_ylabel('Experimental')
+                axins2.patch.set_edgecolor('white')
+                axins2.patch.set_linewidth(5)
+
+                outline = [
+                    pe.Stroke(linewidth=3, foreground='white'),
+                    pe.Normal()
+                ]
+
+                axins2.xaxis.label.set_path_effects(outline)
+                axins2.yaxis.label.set_path_effects(outline)
 
     if extra_data_scale_zoomed is not None:
         ax2 = ax.twinx()
@@ -231,8 +269,8 @@ def plot_search_dataset(ax, data, label_locs, labels, letter, sigal_ceiling=None
             top_ax2.set_xticks(np.array(label_locs_sc)+mz_margin)
             top_ax2.set_xticklabels(labels_sc)
 
-            if parity_plot_inset_sc:
-                axins2 = ax2.inset_axes(inset_sc_pos[i])
+            if extra_inset_axs:
+                axins2 = extra_inset_axs[i]
                 axins2.set_box_aspect(1)
                 axins2.set_xticks([])
                 axins2.set_yticks([])
@@ -257,19 +295,18 @@ def plot_search_dataset(ax, data, label_locs, labels, letter, sigal_ceiling=None
                 axins2.yaxis.label.set_path_effects(outline)
 
     if parity_plot_inset:
-        axins = ax.inset_axes(inset_pos)
-        axins.set_box_aspect(1)
-        axins.set_xticks([])
-        axins.set_yticks([])
-        axins.set_aspect('equal', adjustable='box')
-        axins.plot(data['matched_theoretical_intensity'],
+        inset_ax.set_box_aspect(1)
+        inset_ax.set_xticks([])
+        inset_ax.set_yticks([])
+        inset_ax.set_aspect('equal', adjustable='box')
+        inset_ax.plot(data['matched_theoretical_intensity'],
                    (data['matched_experimental_intensity'] - data['background']) * data['scaling_factor'],
                    'ok')
-        axins.plot([0, 1.15], [0, 1.15], '--k')
-        axins.set_xlim((-0.1, 1.25))
-        axins.set_ylim((-0.1, 1.25))
-        axins.set_xlabel('Theoretical')
-        axins.set_ylabel('Experimental')
+        inset_ax.plot([0, 1.15], [0, 1.15], '--k')
+        inset_ax.set_xlim((-0.1, 1.25))
+        inset_ax.set_ylim((-0.1, 1.25))
+        inset_ax.set_xlabel('Theoretical')
+        inset_ax.set_ylabel('Experimental')
 
 
     if number_matches:
@@ -300,8 +337,25 @@ def plot_search_dataset(ax, data, label_locs, labels, letter, sigal_ceiling=None
     #     labelrotation=45,
     # )
 
-    top_ax.set_xticks(label_locs)
-    top_ax.set_xticklabels(labels)
+    blue_tick_mask = np.ones(len(label_locs), dtype=np.bool)
+    purple_tick_mask = np.zeros(len(b_label_locs), dtype=np.bool)
+    blue_tick_mask = np.concat((blue_tick_mask, purple_tick_mask))
+
+    top_ax.set_xticks(label_locs + b_label_locs)
+    top_ax.set_xticklabels(labels + b_labels)
+
+    ticks = top_ax.xaxis.get_major_ticks()
+    for i, tick in enumerate(ticks):
+        if blue_tick_mask[i]:
+            tick.tick1line.set_color('tab:blue')  # bottom tick mark
+            tick.tick2line.set_color('tab:blue')  # top tick mark, if enabled
+            tick.label1.set_color('tab:blue')  # bottom tick label
+            tick.label2.set_color('tab:blue')  # top tick label, if enabled
+        else:
+            tick.tick1line.set_color('purple')  # bottom tick mark
+            tick.tick2line.set_color('purple')  # top tick mark, if enabled
+            tick.label1.set_color('purple')  # bottom tick label
+            tick.label2.set_color('purple')  # top tick label, if enabled
 
     ymin, ymax = ax.get_ylim()
 
@@ -336,10 +390,13 @@ def plot_search_dataset(ax, data, label_locs, labels, letter, sigal_ceiling=None
 
         ax2.set_ylabel('Signal')
 
-plot_search_dataset(axs1['A'], HgClBr2_HgCl2I_1_218,
-                    label_locs=[582],
-                    labels=["$\\rm HgI_3$"], letter='(a)', sigal_ceiling=450,
-                    xlim=(380, 410))
+plot_search_dataset(axs1['A'], axs1['C'], HgBr3_HgClBrI_1_218,
+                    label_locs=[436, 391, 483],
+                    labels=["$\\rm HgBr_3$", "$\\rm HgClBr_2$", "$\\rm HgBr_2I$"],
+                    b_label_locs=[445, 401, 492],
+                    b_labels=["$\\rm HgClBrI$", "$\\rm HgCl_2I$", "$\\rm HgClI_2$"], letter='(a)', sigal_ceiling=500,
+                    xlim=(380, 500), extra_data_scale_orig=[HgClBr2_HgCl2I_1_218, HgBr2I_HgClI2_1_218],
+                    extra_inset_axs=[axs1['B'], axs1['D']])
 
 
 legend_handles = [
@@ -348,7 +405,10 @@ legend_handles = [
            label="Experimental spectrum"),
     Line2D([0], [0], marker="|", linestyle="none",
            markersize=18, markeredgewidth=2, color="tab:blue",
-           label="Theoretical spectrum"),
+           label="Theoretical spectrum A"),
+    Line2D([0], [0], marker="|", linestyle="none",
+           markersize=18, markeredgewidth=2, color="purple",
+           label="Theoretical spectrum B"),
     Line2D([0], [0], marker="|", linestyle="none",
            markersize=18, markeredgewidth=6, color="gold", alpha=0.4,
            label="Matched peaks"),
@@ -361,7 +421,7 @@ def apply_legend(ax):
     ax.legend(
         handles=legend_handles,
         loc="center",
-        ncol=3,
+        ncol=2,
         frameon=False,
         handlelength=2.5,
         columnspacing=2.5,
@@ -373,7 +433,7 @@ apply_legend(axs1['L'])
 fig1.tight_layout()
 
 
-# fig1.savefig('figure_centroid.png', dpi=300)
+fig1.savefig('figure_1.png', dpi=300)
 # fig2.savefig('figure_profile.png', dpi=300)
 # plt.savefig('figure_search.png', dpi=300)
 # plt.savefig('figure_search.pdf')
