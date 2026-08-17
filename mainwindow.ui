@@ -11,7 +11,11 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Mass spectrum processing</string>
+   <string>IsoGlyph - polyisotopic spectrum matching</string>
+  </property>
+  <property name="windowIcon">
+   <iconset resource="resources.qrc">
+    <normaloff>:/icons/logo/isoglyph.ico</normaloff>:/icons/logo/isoglyph.ico</iconset>
   </property>
   <widget class="QWidget" name="centralwidget">
    <layout class="QVBoxLayout" name="verticalLayout">
@@ -62,9 +66,9 @@
                <property name="geometry">
                 <rect>
                  <x>0</x>
-                 <y>-243</y>
-                 <width>610</width>
-                 <height>1023</height>
+                 <y>0</y>
+                 <width>639</width>
+                 <height>912</height>
                 </rect>
                </property>
                <property name="sizePolicy">
@@ -466,8 +470,8 @@
                              <rect>
                               <x>0</x>
                               <y>0</y>
-                              <width>517</width>
-                              <height>97</height>
+                              <width>183</width>
+                              <height>81</height>
                              </rect>
                             </property>
                             <property name="sizePolicy">
@@ -890,8 +894,8 @@
                 <rect>
                  <x>0</x>
                  <y>0</y>
-                 <width>956</width>
-                 <height>789</height>
+                 <width>952</width>
+                 <height>843</height>
                 </rect>
                </property>
                <layout class="QGridLayout" name="gridLayout">
@@ -1064,12 +1068,14 @@
      <x>0</x>
      <y>0</y>
      <width>1703</width>
-     <height>26</height>
+     <height>21</height>
     </rect>
    </property>
   </widget>
   <widget class="QStatusBar" name="statusbar"/>
  </widget>
- <resources/>
+ <resources>
+  <include location="resources.qrc"/>
+ </resources>
  <connections/>
 </ui>

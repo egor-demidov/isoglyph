@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/icons">
+        <file>logo/isoglyph.ico</file>
+    </qresource>
+</RCC>

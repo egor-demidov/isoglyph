@@ -13,6 +13,7 @@ from PyQt6.QtNetwork import (
     QNetworkReply,
     QNetworkRequest,
 )
+from PyQt6.QtGui import QIcon
 
 from MainWindow import Ui_MainWindow
 
@@ -34,6 +35,8 @@ from deconvolution import MixedSpectrum as dc_MixedSpectrum
 from CentroidedPlotDialog import CentroidedPlotDialog
 from UpdateDialog import UpdateDialog
 
+import resources_rc
+
 PYI = False
 if PYI:
     import pyi_splash
@@ -43,7 +46,7 @@ from gui_processing_logic import get_experimental_spectrum, get_mixed_theoretica
 from excel_writer import write_data_to_excel, SearchResult
 
 # Command to package app:
-# pyinstaller --onefile --name "Mass Spec Processing" --noconsole --exclude PyQt5 --splash .\splash.png .\gui_app.py
+# pyinstaller --onefile --icon="logo/isoglyph.ico" --name "IsoGlyph" --noconsole --exclude PyQt5 --splash .\splash.png .\gui_app.py
 # on Mac:
 # pyinstaller --windowed --name "Mass Spec Processing" --additional-hooks-dir=hooks gui_app.py
 # hdiutil create -volname "Mass Spec Processing" -srcfolder "dist/Mass Spec Processing.app" -ov -format UDZO "dist/Mass Spec Processing.dmg"
@@ -53,7 +56,7 @@ from excel_writer import write_data_to_excel, SearchResult
 # python -X faulthandler .\gui_app.py
 
 VERSION_MAJOR = 1
-VERSION_MINOR = 9
+VERSION_MINOR = 10
 ROOT_URL = 'https://raw.githubusercontent.com/'
 VERSION_URL = '/iso-glyph/isoglyph-releases/refs/heads/main/versions.json'
 VERSION_STRING = f'{VERSION_MAJOR}.{VERSION_MINOR}'
@@ -512,7 +515,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         super().__init__(*args, **kwargs)
         self.setupUi(self)
 
-        self.window().setWindowTitle(self.window().windowTitle().title() + ' v' + VERSION_STRING)
+        self.window().setWindowTitle(self.window().windowTitle() + ' v' + VERSION_STRING)
 
         self.plot_canvas = MplCanvas(self.plotWidget)
         # self.plot_canvas.axes.plot([0, 1, 2, 3, 4], [10, 1, 20, 3, 40])
