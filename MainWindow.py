@@ -560,7 +560,7 @@ class Ui_MainWindow(object):
         self.retranslateUi(MainWindow)
         self.searchWindowWidget.setCurrentIndex(0)
         self.spectrumTypeWidget.setCurrentIndex(1)
-        self.centroidingAlgorithmWidget.setCurrentIndex(0)
+        self.centroidingAlgorithmWidget.setCurrentIndex(1)
         self.mixtureModeWidget.setCurrentIndex(1)
         QtCore.QMetaObject.connectSlotsByName(MainWindow)
 
@@ -597,7 +597,7 @@ class Ui_MainWindow(object):
         self.centroidingAlgorithmWidget.setTabText(self.centroidingAlgorithmWidget.indexOf(self.tabHiResAlgorithm), _translate("MainWindow", "HiRes"))
         self.label_30.setText(_translate("MainWindow", "Peak width, amu"))
         self.inputCentroidPeakWidth.setText(_translate("MainWindow", "1.0"))
-        self.label_31.setText(_translate("MainWindow", "Spacing difference, amu"))
+        self.label_31.setText(_translate("MainWindow", "Spacing difference"))
         self.inputCentroidSpacingDifference.setText(_translate("MainWindow", "1.5"))
         self.centroidingAlgorithmWidget.setTabText(self.centroidingAlgorithmWidget.indexOf(self.tabIterativeAlgorithm), _translate("MainWindow", "Iterative"))
         self.buttonPreviewCentroided.setText(_translate("MainWindow", "Preview centroided spectrum"))

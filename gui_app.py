@@ -48,8 +48,8 @@ from excel_writer import write_data_to_excel, SearchResult
 # Command to package app:
 # pyinstaller --onefile --icon="logo/isoglyph.ico" --name "IsoGlyph" --noconsole --exclude PyQt5 --splash .\splash.png .\gui_app.py
 # on Mac:
-# pyinstaller --windowed --name "Mass Spec Processing" --additional-hooks-dir=hooks gui_app.py
-# hdiutil create -volname "Mass Spec Processing" -srcfolder "dist/Mass Spec Processing.app" -ov -format UDZO "dist/Mass Spec Processing.dmg"
+# pyinstaller --windowed --name "IsoGlyph" --additional-hooks-dir=hooks gui_app.py
+# hdiutil create -volname "IsoGlyph" -srcfolder "dist/IsoGlyph.app" -ov -format UDZO "dist/IsoGlyph.dmg"
 
 
 # TO RUN WITH MEANINGFUL ERROR MESSAGES ON WINDOWS:
