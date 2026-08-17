@@ -55,7 +55,7 @@ from excel_writer import write_data_to_excel, SearchResult
 VERSION_MAJOR = 1
 VERSION_MINOR = 9
 ROOT_URL = 'https://raw.githubusercontent.com/'
-VERSION_URL = '/egor-demidov/mass-spec-processing-releases/refs/heads/main/versions.json'
+VERSION_URL = '/iso-glyph/isoglyph-releases/refs/heads/main/versions.json'
 VERSION_STRING = f'{VERSION_MAJOR}.{VERSION_MINOR}'
 
 
