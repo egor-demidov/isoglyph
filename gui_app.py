@@ -48,7 +48,7 @@ from excel_writer import write_data_to_excel, SearchResult
 # Command to package app:
 # pyinstaller --onefile --icon="logo/isoglyph.ico" --name "IsoGlyph" --noconsole --exclude PyQt5 --splash .\splash.png .\gui_app.py
 # on Mac:
-# pyinstaller --windowed --name "IsoGlyph" --additional-hooks-dir=hooks gui_app.py
+# pyinstaller --windowed --icon logo/isoglyph.icns --name "IsoGlyph" --additional-hooks-dir=hooks gui_app.py
 # hdiutil create -volname "IsoGlyph" -srcfolder "dist/IsoGlyph.app" -ov -format UDZO "dist/IsoGlyph.dmg"
 
 

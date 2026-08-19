@@ -22,4 +22,5 @@
 !ace_slides/
 
 !logo/
+!logo/**
 !resources.qrc
