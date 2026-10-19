@@ -56,7 +56,7 @@ from excel_writer import write_data_to_excel, SearchResult
 # python -X faulthandler .\gui_app.py
 
 VERSION_MAJOR = 1
-VERSION_MINOR = 10
+VERSION_MINOR = 11
 ROOT_URL = 'https://raw.githubusercontent.com/'
 VERSION_URL = '/iso-glyph/isoglyph-releases/refs/heads/main/versions.json'
 VERSION_STRING = f'{VERSION_MAJOR}.{VERSION_MINOR}'
@@ -144,6 +144,7 @@ class SearchWorker(QObject):
     def __init__(self,
                  theoretical_spectrum: Spectrum,
                  experimental_spectrum: Spectrum,
+                 mass_stdev: float | None,
                  search_window_absolute: bool,
                  search_window_min: float,
                  search_window_max: float,
@@ -165,6 +166,7 @@ class SearchWorker(QObject):
 
         self.theoretical_spectrum = Spectrum(theoretical_spectrum.mz.copy(), theoretical_spectrum.intensities.copy(), metadata=theoretical_spectrum.metadata.copy())
         self.experimental_spectrum = Spectrum(experimental_spectrum.mz.copy(), experimental_spectrum.intensities.copy(), metadata=experimental_spectrum.metadata.copy())
+        self.mass_stdev = mass_stdev
         self.search_window_absolute = search_window_absolute
         self.search_window_min = search_window_min
         self.search_window_max = search_window_max
@@ -235,7 +237,7 @@ class SearchWorker(QObject):
             # result = similarity_object.pair(experimental_spectrum, shifted_theoretical_spectrum)
             matching_pairs_scores = collect_peak_pairs(shifted_theoretical_spectrum.peaks.to_numpy,
                                                        self.experimental_spectrum.peaks.to_numpy,
-                                                       tolerance=self.tolerance)
+                                                       tolerance=self.tolerance, mass_stdev=self.mass_stdev)
             if matching_pairs_scores is None:
                 cosine_scores[i] = 0.0
                 match_counts[i] = 0
@@ -277,6 +279,9 @@ class SearchWorker(QObject):
 
                 matched_theoretical = shifted_theoretical_spectrum.intensities[ref_idx]
                 matched_experimental = self.experimental_spectrum.intensities[exp_idx]
+
+                matched_theoretical_mz = shifted_theoretical_spectrum.mz[ref_idx]
+                matched_experimental_mz = self.experimental_spectrum.mz[exp_idx]
 
                 if self.estimate_background:
                     mean_matched_experimental = np.mean(matched_experimental)
@@ -331,8 +336,13 @@ class SearchWorker(QObject):
                     continue
 
                 # Custom way to compute cosine score
+                mass_weights = np.ones(matched_experimental_background_corrected.shape)
+                if self.mass_stdev is not None:
+                    delta_m = matched_experimental_mz - matched_theoretical_mz
+                    mass_weights = np.exp(-0.5 * (delta_m / self.mass_stdev) ** 2.0)
+
                 cosine_scores[i] = (
-                        np.dot(matched_experimental_background_corrected, matched_theoretical)
+                        np.dot(matched_experimental_background_corrected * mass_weights, matched_theoretical)
                         / theoretical_norm
                         / experimental_norm
                 )
@@ -531,6 +541,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.buttonSavePreset.clicked.connect(self.handle_save_preset)
         self.buttonLoadPreset.clicked.connect(self.handle_load_preset)
         self.inputLinear.toggled.connect(self.update_ax_lo_scale)
+        self.checkMassStdev.toggled.connect(self.toggleInputMassStdev)
         self.buttonPreviewCentroided.clicked.connect(self.handle_preview_centroided_spectrum)
 
         self.buttonAddCompound.clicked.connect(self.add_compound_line)
@@ -547,6 +558,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.inputMap = {
             'checkSubtractBackground'        : (lambda : int(self.checkSubtractBackground.isChecked()), lambda i : self.checkSubtractBackground.setChecked(bool(i))),
             'inputCandidates'                : (self.inputCandidates.value, self.inputCandidates.setValue),
+            'checkMassStdev'                 : (self.checkMassStdev.isChecked, lambda v: self.checkMassStdev.setChecked(bool(v))),
+            'inputMassStdev'                 : (self.inputMassStdev.text, self.inputMassStdev.setText),
             'inputMinIntensityExperimental'  : (self.inputMinIntensityExperimental.text, self.inputMinIntensityExperimental.setText),
             'inputMinIntensityTheoretical'   : (self.inputMinIntensityTheoretical.text, self.inputMinIntensityTheoretical.setText),
             'inputPath'                      : (self.inputPath.text, self.inputPath.setText),
@@ -587,6 +600,9 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         self.layout_row_count = 2
         self.load_compound_lines()
+
+    def toggleInputMassStdev(self, event):
+        self.inputMassStdev.setEnabled(event)
 
     def handle_version_json(self, data):
         self.latest_major_version = data[0]['major']
@@ -1351,6 +1367,12 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.tolerance = float(self.inputTolerance.text())
             self.min_rel_intensity_theoretical = float(self.inputMinIntensityTheoretical.text())
             self.min_abs_intensity_experimental = float(self.inputMinIntensityExperimental.text())
+
+            if self.checkMassStdev.isChecked():
+                self.mass_stdev = float(self.inputMassStdev.text())
+            else:
+                self.mass_stdev = None
+
             self.peak_separation = float(self.inputPeakSeparation.text())
             self.search_window_width = float(self.inputWindowWidth.text())
             self.search_window_min = float(self.inputWindowMin.text())
@@ -1449,6 +1471,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.worker = SearchWorker(
             estimate_background=self.estimate_background,
             theoretical_spectrum=self.theoretical_spectrum,
+            mass_stdev=self.mass_stdev,
             experimental_spectrum=self.experimental_spectrum,
             search_window_absolute=self.search_window_absolute,
             search_window_min=self.search_window_min,

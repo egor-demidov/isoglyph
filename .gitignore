@@ -24,3 +24,7 @@
 !logo/
 !logo/**
 !resources.qrc
+
+!vendor/
+!vendor/matchms/
+!vendor/matchms/**
