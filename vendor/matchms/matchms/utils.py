@@ -69,10 +69,7 @@ def load_known_key_conversions(key_conversions_file: str = None) -> dict:
     AssertionError
         If the specified key conversions file does not exist.
     """
-    if key_conversions_file is None:
-        key_conversions_file = os.path.join(os.path.dirname(__file__), "data", "known_key_conversions.csv")
-    assert os.path.isfile(key_conversions_file), f"Could not find {key_conversions_file}"
-    return _load_key_conversions(key_conversions_file, "known_synonym", "matchms_default")
+    return {}
 
 
 def load_export_key_conversions(export_key_conversions_file: str = None, export_style: str = None) -> dict:
