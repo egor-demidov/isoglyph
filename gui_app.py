@@ -544,6 +544,11 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         self.checkMassStdev.toggled.connect(self.toggleInputMassStdev)
         self.buttonPreviewCentroided.clicked.connect(self.handle_preview_centroided_spectrum)
 
+        self.checkMinX.toggled.connect(lambda event: self.inputMinX.setEnabled(event))
+        self.checkMinY.toggled.connect(lambda event: self.inputMinY.setEnabled(event))
+        self.checkMaxX.toggled.connect(lambda event: self.inputMaxX.setEnabled(event))
+        self.checkMaxY.toggled.connect(lambda event: self.inputMaxY.setEnabled(event))
+
         self.buttonAddCompound.clicked.connect(self.add_compound_line)
         self.buttonRemoveCompound.clicked.connect(self.remove_compound_line)
 
@@ -557,6 +562,10 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         # Component: (id, getter, setter)
         self.inputMap = {
             'checkSubtractBackground'        : (lambda : int(self.checkSubtractBackground.isChecked()), lambda i : self.checkSubtractBackground.setChecked(bool(i))),
+            'checkSGGroup'                   : (lambda: int(self.groupSGFilter.isChecked()),
+                                                    lambda i: self.groupSGFilter.setChecked(bool(i))),
+            'checkBaselineGroup'             : (lambda: int(self.groupBaselineFilter.isChecked()),
+                                                    lambda i: self.groupBaselineFilter.setChecked(bool(i))),
             'inputCandidates'                : (self.inputCandidates.value, self.inputCandidates.setValue),
             'checkMassStdev'                 : (self.checkMassStdev.isChecked, lambda v: self.checkMassStdev.setChecked(bool(v))),
             'inputMassStdev'                 : (self.inputMassStdev.text, self.inputMassStdev.setText),
@@ -574,6 +583,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             'centroidingAlgorithmWidget'     : (self.centroidingAlgorithmWidget.currentIndex, self.centroidingAlgorithmWidget.setCurrentIndex),
             'inputFrameLength'               : (self.inputFrameLength.value, self.inputFrameLength.setValue),
             'inputPolyOrder'                 : (self.inputPolyOrder.value, self.inputPolyOrder.setValue),
+            'inputBaseline'                  : (self.inputBaseline.text, self.inputBaseline.setText),
             'inputSnRatio'                   : (self.inputSnRatio.text, self.inputSnRatio.setText),
             'inputCentroidSeparation'        : (self.inputCentroidSeparation.text, self.inputCentroidSeparation.setText),
             'inputCentroidPeakWidth'         : (self.inputCentroidPeakWidth.text, self.inputCentroidPeakWidth.setText),
@@ -857,24 +867,41 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         try:
             sn_ratio = float(self.inputSnRatio.text())
-            sg_frame_length = int(self.inputFrameLength.value())
-            sg_poly_order = int(self.inputPolyOrder.value())
+            sg_frame_length = int(self.inputFrameLength.value()) if self.groupSGFilter.isChecked() else None
+            sg_poly_order = int(self.inputPolyOrder.value()) if self.groupSGFilter.isChecked() else None
+            baseline_window = float(self.inputBaseline.text()) if self.groupBaselineFilter.isChecked() else None
             centroid_separation = float(self.inputCentroidSeparation.text())
             centroid_peak_width = float(self.inputCentroidPeakWidth.text())
             centroid_spacing_difference = float(self.inputCentroidSpacingDifference.text())
+            minX = float(self.inputMinX.text()) if self.inputMinX.isEnabled() else None
+            minY = float(self.inputMinY.text()) if self.inputMinY.isEnabled() else None
+            maxX = float(self.inputMaxX.text()) if self.inputMaxX.isEnabled() else None
+            maxY = float(self.inputMaxY.text()) if self.inputMaxY.isEnabled() else None
         except ValueError:
             self.textOutput.append('  ERROR parsing numeric parameters. Aborting...\n')
+            return
+
+        # Perform validation of inputs
+        if sg_poly_order is not None and sg_frame_length is not None:
+            if sg_poly_order >= sg_frame_length:
+                self.textOutput.append('  S.G. frame length must be greater than S.G. polynomial order. Aborting...\n')
+                return
+            if sg_frame_length % 2 == 0:
+                self.textOutput.append('  S.G. frame length must be an odd number. Aborting...\n')
+                return
+        if centroid_spacing_difference <= 1.0:
+            self.textOutput.append('  Spacing difference must be greater than 1. Aborting...\n')
             return
 
         centroiding_hi_res = self.centroidingAlgorithmWidget.currentIndex() == 0
 
         # Load the experimental spectrum
         try:
-            experimental_spectrum, profile_spectrum = get_experimental_spectrum(
+            experimental_spectrum, profile_spectrum, smooth_spectrum = get_experimental_spectrum(
                 experimental_spectrum_path, min_abs_intensity=0.0,
                 spectrum_type_centroid=False, centroiding_algorithm_hires=centroiding_hi_res, sn_ratio=sn_ratio,
                 sg_poly_order=sg_poly_order, sg_frame_length=sg_frame_length,
-                centroid_separation=centroid_separation, peak_width=centroid_peak_width, spacing_difference=centroid_spacing_difference)
+                centroid_separation=centroid_separation, peak_width=centroid_peak_width, spacing_difference=centroid_spacing_difference, baseline_window=baseline_window)
         except FileNotFoundError:
             self.textOutput.append('  ERROR loading experimental spectrum (file not found). Aborting...\n')
             return
@@ -882,7 +909,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.textOutput.append('  ERROR loading experimental spectrum (parsing numeric values). Aborting...\n')
             return
 
-        plot_dialog = CentroidedPlotDialog(experimental_spectrum, profile_spectrum, self)
+        plot_dialog = CentroidedPlotDialog(experimental_spectrum, profile_spectrum, smooth_spectrum,
+                                           (minX, maxX, minY, maxY), self)
         plot_dialog.exec()
 
 
@@ -1378,8 +1406,9 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.search_window_min = float(self.inputWindowMin.text())
             self.search_window_max = float(self.inputWindowMax.text())
             self.sn_ratio = float(self.inputSnRatio.text())
-            self.sg_frame_length = int(self.inputFrameLength.value())
-            self.sg_poly_order = int(self.inputPolyOrder.value())
+            self.sg_frame_length = int(self.inputFrameLength.value()) if self.groupSGFilter.isChecked() else None
+            self.sg_poly_order = int(self.inputPolyOrder.value()) if self.groupSGFilter.isChecked() else None
+            self.baseline_window = float(self.inputBaseline.text()) if self.groupBaselineFilter.isChecked() else None
             self.centroid_separation = float(self.inputCentroidSeparation.text())
             self.centroid_peak_width = float(self.inputCentroidPeakWidth.text())
             self.centroid_spacing_difference = float(self.inputCentroidSpacingDifference.text())
@@ -1395,11 +1424,15 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             return
 
         # Validate Sav-Gol filter parameters and provide more specific error messages
-        if self.sg_poly_order >= self.sg_frame_length:
-            self.textOutput.append('  S.G. frame length must be greater than S.G. polynomial order. Aborting...\n')
-            return
-        if self.sg_frame_length % 2 == 0:
-            self.textOutput.append('  S.G. frame length must be an odd number. Aborting...\n')
+        if self.sg_poly_order is not None and self.sg_frame_length is not None:
+            if self.sg_poly_order >= self.sg_frame_length:
+                self.textOutput.append('  S.G. frame length must be greater than S.G. polynomial order. Aborting...\n')
+                return
+            if self.sg_frame_length % 2 == 0:
+                self.textOutput.append('  S.G. frame length must be an odd number. Aborting...\n')
+                return
+        if self.centroid_spacing_difference <= 1.0:
+            self.textOutput.append('  Spacing difference must be greater than 1. Aborting...\n')
             return
 
         # Validate compound A fraction
@@ -1442,7 +1475,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         # Load the experimental spectrum
         try:
-            self.experimental_spectrum, self.profile_spectrum = get_experimental_spectrum(
+            self.experimental_spectrum, self.profile_spectrum, self.smooth_spectrum = get_experimental_spectrum(
                 self.experimental_spectrum_path,
                 min_abs_intensity=self.min_abs_intensity_experimental,
                 spectrum_type_centroid=self.spectrum_type_centroid,

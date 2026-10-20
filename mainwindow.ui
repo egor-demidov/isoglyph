@@ -67,8 +67,8 @@
                 <rect>
                  <x>0</x>
                  <y>0</y>
-                 <width>639</width>
-                 <height>960</height>
+                 <width>686</width>
+                 <height>1166</height>
                 </rect>
                </property>
                <property name="sizePolicy">
@@ -314,184 +314,6 @@
                        </widget>
                       </widget>
                      </item>
-                     <item row="10" column="0" colspan="2">
-                      <widget class="QTabWidget" name="spectrumTypeWidget">
-                       <property name="sizePolicy">
-                        <sizepolicy hsizetype="Expanding" vsizetype="Minimum">
-                         <horstretch>0</horstretch>
-                         <verstretch>0</verstretch>
-                        </sizepolicy>
-                       </property>
-                       <property name="currentIndex">
-                        <number>1</number>
-                       </property>
-                       <widget class="QWidget" name="tabCentroid">
-                        <attribute name="title">
-                         <string>Centroid spectrum</string>
-                        </attribute>
-                        <layout class="QVBoxLayout" name="verticalLayout_8">
-                         <item>
-                          <widget class="QLabel" name="label_27">
-                           <property name="font">
-                            <font>
-                             <italic>true</italic>
-                            </font>
-                           </property>
-                           <property name="text">
-                            <string>No parameters needed for centroid spectrum</string>
-                           </property>
-                          </widget>
-                         </item>
-                        </layout>
-                       </widget>
-                       <widget class="QWidget" name="tabProfile">
-                        <attribute name="title">
-                         <string>Profile spectrum</string>
-                        </attribute>
-                        <layout class="QFormLayout" name="formLayout_4">
-                         <item row="1" column="0">
-                          <widget class="QLabel" name="label_26">
-                           <property name="text">
-                            <string>S.G. frame length</string>
-                           </property>
-                          </widget>
-                         </item>
-                         <item row="1" column="1">
-                          <widget class="QSpinBox" name="inputFrameLength">
-                           <property name="minimum">
-                            <number>3</number>
-                           </property>
-                           <property name="maximum">
-                            <number>999</number>
-                           </property>
-                           <property name="singleStep">
-                            <number>2</number>
-                           </property>
-                           <property name="value">
-                            <number>41</number>
-                           </property>
-                          </widget>
-                         </item>
-                         <item row="2" column="0">
-                          <widget class="QLabel" name="label_28">
-                           <property name="text">
-                            <string>S.G. polynomial order</string>
-                           </property>
-                          </widget>
-                         </item>
-                         <item row="2" column="1">
-                          <widget class="QSpinBox" name="inputPolyOrder">
-                           <property name="minimum">
-                            <number>1</number>
-                           </property>
-                           <property name="maximum">
-                            <number>10</number>
-                           </property>
-                           <property name="singleStep">
-                            <number>1</number>
-                           </property>
-                           <property name="value">
-                            <number>3</number>
-                           </property>
-                          </widget>
-                         </item>
-                         <item row="3" column="0">
-                          <widget class="QLabel" name="label_6">
-                           <property name="text">
-                            <string>Signal to noise ratio</string>
-                           </property>
-                          </widget>
-                         </item>
-                         <item row="3" column="1">
-                          <widget class="QLineEdit" name="inputSnRatio">
-                           <property name="text">
-                            <string>1.0</string>
-                           </property>
-                          </widget>
-                         </item>
-                         <item row="4" column="0" colspan="2">
-                          <widget class="QTabWidget" name="centroidingAlgorithmWidget">
-                           <property name="tabPosition">
-                            <enum>QTabWidget::TabPosition::North</enum>
-                           </property>
-                           <property name="tabShape">
-                            <enum>QTabWidget::TabShape::Rounded</enum>
-                           </property>
-                           <property name="currentIndex">
-                            <number>1</number>
-                           </property>
-                           <property name="elideMode">
-                            <enum>Qt::TextElideMode::ElideNone</enum>
-                           </property>
-                           <widget class="QWidget" name="tabHiResAlgorithm">
-                            <attribute name="title">
-                             <string>HiRes</string>
-                            </attribute>
-                            <layout class="QFormLayout" name="formLayout_5">
-                             <item row="0" column="0">
-                              <widget class="QLabel" name="label_29">
-                               <property name="text">
-                                <string>Peak separation, amu</string>
-                               </property>
-                              </widget>
-                             </item>
-                             <item row="0" column="1">
-                              <widget class="QLineEdit" name="inputCentroidSeparation">
-                               <property name="text">
-                                <string>0.5</string>
-                               </property>
-                              </widget>
-                             </item>
-                            </layout>
-                           </widget>
-                           <widget class="QWidget" name="tabIterativeAlgorithm">
-                            <attribute name="title">
-                             <string>Iterative</string>
-                            </attribute>
-                            <layout class="QFormLayout" name="formLayout_6">
-                             <item row="0" column="0">
-                              <widget class="QLabel" name="label_30">
-                               <property name="text">
-                                <string>Peak width, amu</string>
-                               </property>
-                              </widget>
-                             </item>
-                             <item row="0" column="1">
-                              <widget class="QLineEdit" name="inputCentroidPeakWidth">
-                               <property name="text">
-                                <string>1.0</string>
-                               </property>
-                              </widget>
-                             </item>
-                             <item row="1" column="0">
-                              <widget class="QLabel" name="label_31">
-                               <property name="text">
-                                <string>Spacing difference</string>
-                               </property>
-                              </widget>
-                             </item>
-                             <item row="1" column="1">
-                              <widget class="QLineEdit" name="inputCentroidSpacingDifference">
-                               <property name="text">
-                                <string>1.5</string>
-                               </property>
-                              </widget>
-                             </item>
-                            </layout>
-                           </widget>
-                          </widget>
-                         </item>
-                         <item row="5" column="0" colspan="2">
-                          <widget class="QPushButton" name="buttonPreviewCentroided">
-                           <property name="text">
-                            <string>Preview centroided spectrum</string>
-                           </property>
-                          </widget>
-                         </item>
-                        </layout>
-                       </widget>
-                      </widget>
-                     </item>
                      <item row="11" column="0" colspan="2">
                       <widget class="QTabWidget" name="mixtureModeWidget">
                        <property name="currentIndex">
@@ -533,7 +355,7 @@
                              <rect>
                               <x>0</x>
                               <y>0</y>
-                              <width>563</width>
+                              <width>610</width>
                               <height>81</height>
                              </rect>
                             </property>
@@ -618,38 +440,10 @@
                          <string>Solve mixture</string>
                         </attribute>
                         <layout class="QGridLayout" name="gridLayout_3">
-                         <item row="1" column="2">
-                          <widget class="QSpinBox" name="inputChargeCompoundA">
-                           <property name="minimum">
-                            <number>1</number>
-                           </property>
-                          </widget>
-                         </item>
-                         <item row="0" column="1">
-                          <widget class="QLabel" name="label_33">
-                           <property name="text">
-                            <string>Fraction (initial guess)</string>
-                           </property>
-                          </widget>
-                         </item>
                          <item row="2" column="0">
                           <widget class="QLineEdit" name="inputFormulaCompoundB">
                            <property name="text">
                             <string>HgBr2I</string>
-                           </property>
-                          </widget>
-                         </item>
-                         <item row="1" column="0">
-                          <widget class="QLineEdit" name="inputFormulaCompoundA">
-                           <property name="text">
-                            <string>HgClI2</string>
-                           </property>
-                          </widget>
-                         </item>
-                         <item row="1" column="1">
-                          <widget class="QLineEdit" name="inputFractionCompoundA">
-                           <property name="text">
-                            <string>0.5</string>
                            </property>
                           </widget>
                          </item>
@@ -667,6 +461,13 @@
                            </property>
                           </widget>
                          </item>
+                         <item row="1" column="0">
+                          <widget class="QLineEdit" name="inputFormulaCompoundA">
+                           <property name="text">
+                            <string>HgClI2</string>
+                           </property>
+                          </widget>
+                         </item>
                          <item row="2" column="2">
                           <widget class="QSpinBox" name="inputChargeCompoundB">
                            <property name="minimum">
@@ -678,6 +479,27 @@
                           <widget class="QLineEdit" name="inputFractionCompoundB">
                            <property name="enabled">
                             <bool>false</bool>
+                           </property>
+                          </widget>
+                         </item>
+                         <item row="1" column="1">
+                          <widget class="QLineEdit" name="inputFractionCompoundA">
+                           <property name="text">
+                            <string>0.5</string>
+                           </property>
+                          </widget>
+                         </item>
+                         <item row="1" column="2">
+                          <widget class="QSpinBox" name="inputChargeCompoundA">
+                           <property name="minimum">
+                            <number>1</number>
+                           </property>
+                          </widget>
+                         </item>
+                         <item row="0" column="1">
+                          <widget class="QLabel" name="label_33">
+                           <property name="text">
+                            <string>Fraction (initial guess)</string>
                            </property>
                           </widget>
                          </item>
@@ -763,6 +585,324 @@
                          </widget>
                         </item>
                        </layout>
+                      </widget>
+                     </item>
+                     <item row="10" column="0" colspan="2">
+                      <widget class="QTabWidget" name="spectrumTypeWidget">
+                       <property name="sizePolicy">
+                        <sizepolicy hsizetype="Expanding" vsizetype="Minimum">
+                         <horstretch>0</horstretch>
+                         <verstretch>0</verstretch>
+                        </sizepolicy>
+                       </property>
+                       <property name="currentIndex">
+                        <number>1</number>
+                       </property>
+                       <widget class="QWidget" name="tabCentroid">
+                        <attribute name="title">
+                         <string>Centroid spectrum</string>
+                        </attribute>
+                        <layout class="QVBoxLayout" name="verticalLayout_8">
+                         <item>
+                          <widget class="QLabel" name="label_27">
+                           <property name="font">
+                            <font>
+                             <italic>true</italic>
+                            </font>
+                           </property>
+                           <property name="text">
+                            <string>No parameters needed for centroid spectrum</string>
+                           </property>
+                          </widget>
+                         </item>
+                        </layout>
+                       </widget>
+                       <widget class="QWidget" name="tabProfile">
+                        <attribute name="title">
+                         <string>Profile spectrum</string>
+                        </attribute>
+                        <layout class="QFormLayout" name="formLayout_4">
+                         <item row="3" column="0" colspan="2">
+                          <widget class="QGroupBox" name="groupSGFilter">
+                           <property name="title">
+                            <string>Savitzky-Golay filter</string>
+                           </property>
+                           <property name="checkable">
+                            <bool>true</bool>
+                           </property>
+                           <layout class="QFormLayout" name="formLayout_8">
+                            <item row="0" column="0">
+                             <widget class="QLabel" name="label_26">
+                              <property name="text">
+                               <string>S.G. frame length</string>
+                              </property>
+                             </widget>
+                            </item>
+                            <item row="0" column="1">
+                             <widget class="QSpinBox" name="inputFrameLength">
+                              <property name="minimum">
+                               <number>3</number>
+                              </property>
+                              <property name="maximum">
+                               <number>999</number>
+                              </property>
+                              <property name="singleStep">
+                               <number>2</number>
+                              </property>
+                              <property name="value">
+                               <number>41</number>
+                              </property>
+                             </widget>
+                            </item>
+                            <item row="1" column="0">
+                             <widget class="QLabel" name="label_28">
+                              <property name="text">
+                               <string>S.G. polynomial order</string>
+                              </property>
+                             </widget>
+                            </item>
+                            <item row="1" column="1">
+                             <widget class="QSpinBox" name="inputPolyOrder">
+                              <property name="minimum">
+                               <number>1</number>
+                              </property>
+                              <property name="maximum">
+                               <number>10</number>
+                              </property>
+                              <property name="singleStep">
+                               <number>1</number>
+                              </property>
+                              <property name="value">
+                               <number>3</number>
+                              </property>
+                             </widget>
+                            </item>
+                           </layout>
+                          </widget>
+                         </item>
+                         <item row="4" column="0" colspan="2">
+                          <widget class="QGroupBox" name="groupBaselineFilter">
+                           <property name="enabled">
+                            <bool>true</bool>
+                           </property>
+                           <property name="title">
+                            <string>Baseline filter</string>
+                           </property>
+                           <property name="checkable">
+                            <bool>true</bool>
+                           </property>
+                           <layout class="QFormLayout" name="formLayout_7">
+                            <item row="0" column="1">
+                             <widget class="QLineEdit" name="inputBaseline">
+                              <property name="text">
+                               <string>3.0</string>
+                              </property>
+                             </widget>
+                            </item>
+                            <item row="0" column="0">
+                             <widget class="QLabel" name="label_38">
+                              <property name="text">
+                               <string>Window width, amu</string>
+                              </property>
+                             </widget>
+                            </item>
+                           </layout>
+                          </widget>
+                         </item>
+                         <item row="5" column="0">
+                          <widget class="QLabel" name="label_6">
+                           <property name="text">
+                            <string>Signal to noise ratio</string>
+                           </property>
+                          </widget>
+                         </item>
+                         <item row="5" column="1">
+                          <widget class="QLineEdit" name="inputSnRatio">
+                           <property name="text">
+                            <string>1.0</string>
+                           </property>
+                          </widget>
+                         </item>
+                         <item row="6" column="0" colspan="2">
+                          <widget class="QTabWidget" name="centroidingAlgorithmWidget">
+                           <property name="tabPosition">
+                            <enum>QTabWidget::TabPosition::North</enum>
+                           </property>
+                           <property name="tabShape">
+                            <enum>QTabWidget::TabShape::Rounded</enum>
+                           </property>
+                           <property name="currentIndex">
+                            <number>1</number>
+                           </property>
+                           <property name="elideMode">
+                            <enum>Qt::TextElideMode::ElideNone</enum>
+                           </property>
+                           <widget class="QWidget" name="tabHiResAlgorithm">
+                            <attribute name="title">
+                             <string>HiRes</string>
+                            </attribute>
+                            <layout class="QFormLayout" name="formLayout_5">
+                             <item row="0" column="0">
+                              <widget class="QLabel" name="label_29">
+                               <property name="text">
+                                <string>Peak separation, amu</string>
+                               </property>
+                              </widget>
+                             </item>
+                             <item row="0" column="1">
+                              <widget class="QLineEdit" name="inputCentroidSeparation">
+                               <property name="text">
+                                <string>0.5</string>
+                               </property>
+                              </widget>
+                             </item>
+                            </layout>
+                           </widget>
+                           <widget class="QWidget" name="tabIterativeAlgorithm">
+                            <attribute name="title">
+                             <string>Iterative</string>
+                            </attribute>
+                            <layout class="QFormLayout" name="formLayout_6">
+                             <item row="0" column="0">
+                              <widget class="QLabel" name="label_30">
+                               <property name="text">
+                                <string>Peak width, amu</string>
+                               </property>
+                              </widget>
+                             </item>
+                             <item row="0" column="1">
+                              <widget class="QLineEdit" name="inputCentroidPeakWidth">
+                               <property name="text">
+                                <string>1.0</string>
+                               </property>
+                              </widget>
+                             </item>
+                             <item row="1" column="0">
+                              <widget class="QLabel" name="label_31">
+                               <property name="text">
+                                <string>Spacing difference</string>
+                               </property>
+                              </widget>
+                             </item>
+                             <item row="1" column="1">
+                              <widget class="QLineEdit" name="inputCentroidSpacingDifference">
+                               <property name="text">
+                                <string>1.5</string>
+                               </property>
+                              </widget>
+                             </item>
+                            </layout>
+                           </widget>
+                          </widget>
+                         </item>
+                         <item row="7" column="0" colspan="2">
+                          <widget class="QWidget" name="widget_7" native="true">
+                           <layout class="QGridLayout" name="gridLayout_4">
+                            <item row="0" column="2">
+                             <widget class="QCheckBox" name="checkMaxX">
+                              <property name="layoutDirection">
+                               <enum>Qt::LayoutDirection::RightToLeft</enum>
+                              </property>
+                              <property name="text">
+                               <string>Max. X</string>
+                              </property>
+                             </widget>
+                            </item>
+                            <item row="0" column="0">
+                             <widget class="QCheckBox" name="checkMinX">
+                              <property name="layoutDirection">
+                               <enum>Qt::LayoutDirection::RightToLeft</enum>
+                              </property>
+                              <property name="text">
+                               <string>Min. X</string>
+                              </property>
+                             </widget>
+                            </item>
+                            <item row="0" column="3">
+                             <widget class="QLineEdit" name="inputMaxX">
+                              <property name="enabled">
+                               <bool>false</bool>
+                              </property>
+                              <property name="text">
+                               <string>1</string>
+                              </property>
+                             </widget>
+                            </item>
+                            <item row="1" column="0">
+                             <widget class="QCheckBox" name="checkMinY">
+                              <property name="layoutDirection">
+                               <enum>Qt::LayoutDirection::RightToLeft</enum>
+                              </property>
+                              <property name="text">
+                               <string>Min. Y</string>
+                              </property>
+                             </widget>
+                            </item>
+                            <item row="1" column="1">
+                             <widget class="QLineEdit" name="inputMinY">
+                              <property name="enabled">
+                               <bool>false</bool>
+                              </property>
+                              <property name="text">
+                               <string>0</string>
+                              </property>
+                             </widget>
+                            </item>
+                            <item row="0" column="1">
+                             <widget class="QLineEdit" name="inputMinX">
+                              <property name="enabled">
+                               <bool>false</bool>
+                              </property>
+                              <property name="text">
+                               <string>0</string>
+                              </property>
+                             </widget>
+                            </item>
+                            <item row="1" column="3">
+                             <widget class="QLineEdit" name="inputMaxY">
+                              <property name="enabled">
+                               <bool>false</bool>
+                              </property>
+                              <property name="text">
+                               <string>100</string>
+                              </property>
+                             </widget>
+                            </item>
+                            <item row="1" column="2">
+                             <widget class="QCheckBox" name="checkMaxY">
+                              <property name="layoutDirection">
+                               <enum>Qt::LayoutDirection::RightToLeft</enum>
+                              </property>
+                              <property name="text">
+                               <string>Max. Y</string>
+                              </property>
+                             </widget>
+                            </item>
+                            <item row="0" column="4">
+                             <spacer name="horizontalSpacer_5">
+                              <property name="orientation">
+                               <enum>Qt::Orientation::Horizontal</enum>
+                              </property>
+                              <property name="sizeHint" stdset="0">
+                               <size>
+                                <width>40</width>
+                                <height>20</height>
+                               </size>
+                              </property>
+                             </spacer>
+                            </item>
+                           </layout>
+                          </widget>
+                         </item>
+                         <item row="8" column="0" colspan="2">
+                          <widget class="QPushButton" name="buttonPreviewCentroided">
+                           <property name="text">
+                            <string>Preview centroided spectrum</string>
+                           </property>
+                          </widget>
+                         </item>
+                        </layout>
+                       </widget>
                       </widget>
                      </item>
                     </layout>
@@ -924,11 +1064,25 @@
                 <rect>
                  <x>0</x>
                  <y>0</y>
-                 <width>952</width>
+                 <width>905</width>
                  <height>843</height>
                 </rect>
                </property>
                <layout class="QGridLayout" name="gridLayout">
+                <item row="1" column="3">
+                 <widget class="QLineEdit" name="outputCandidateWeightedScore">
+                  <property name="readOnly">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+                </item>
+                <item row="1" column="0">
+                 <widget class="QLabel" name="label_18">
+                  <property name="text">
+                   <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Parity plot R&lt;span style=&quot; vertical-align:super;&quot;&gt;2&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+                  </property>
+                 </widget>
+                </item>
                 <item row="3" column="3">
                  <widget class="QLineEdit" name="outputCandidateShift">
                   <property name="readOnly">
@@ -936,10 +1090,10 @@
                   </property>
                  </widget>
                 </item>
-                <item row="3" column="1">
-                 <widget class="QLineEdit" name="outputCandidateInverseScalingFactor">
-                  <property name="readOnly">
-                   <bool>true</bool>
+                <item row="0" column="4">
+                 <widget class="QLabel" name="label_16">
+                  <property name="text">
+                   <string>Area ratio</string>
                   </property>
                  </widget>
                 </item>
@@ -950,6 +1104,55 @@
                   </property>
                  </widget>
                 </item>
+                <item row="1" column="4">
+                 <widget class="QLabel" name="label_20">
+                  <property name="text">
+                   <string>Scaling factor</string>
+                  </property>
+                 </widget>
+                </item>
+                <item row="3" column="0">
+                 <widget class="QLabel" name="label_21">
+                  <property name="text">
+                   <string>Inverse scaling factor</string>
+                  </property>
+                 </widget>
+                </item>
+                <item row="1" column="5">
+                 <widget class="QLineEdit" name="outputCandidateScalingFactor">
+                  <property name="readOnly">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+                </item>
+                <item row="1" column="1">
+                 <widget class="QLineEdit" name="outputCandidateRsq">
+                  <property name="readOnly">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+                </item>
+                <item row="0" column="0">
+                 <widget class="QLabel" name="label_15">
+                  <property name="text">
+                   <string>Cosine score</string>
+                  </property>
+                 </widget>
+                </item>
+                <item row="0" column="3">
+                 <widget class="QLineEdit" name="outputCandidateMatchedPeaks">
+                  <property name="readOnly">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+                </item>
+                <item row="3" column="5">
+                 <widget class="QLineEdit" name="outputCandidateAverageMass">
+                  <property name="readOnly">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+                </item>
                 <item row="0" column="1">
                  <widget class="QLineEdit" name="outputCandidateCosineScore">
                   <property name="readOnly">
@@ -957,8 +1160,8 @@
                   </property>
                  </widget>
                 </item>
-                <item row="0" column="3">
-                 <widget class="QLineEdit" name="outputCandidateMatchedPeaks">
+                <item row="3" column="1">
+                 <widget class="QLineEdit" name="outputCandidateInverseScalingFactor">
                   <property name="readOnly">
                    <bool>true</bool>
                   </property>
@@ -977,94 +1180,10 @@
                   </property>
                  </spacer>
                 </item>
-                <item row="3" column="2">
-                 <widget class="QLabel" name="label_22">
-                  <property name="text">
-                   <string>Shift</string>
-                  </property>
-                 </widget>
-                </item>
-                <item row="0" column="4">
-                 <widget class="QLabel" name="label_16">
-                  <property name="text">
-                   <string>Area ratio</string>
-                  </property>
-                 </widget>
-                </item>
-                <item row="3" column="0">
-                 <widget class="QLabel" name="label_21">
-                  <property name="text">
-                   <string>Inverse scaling factor</string>
-                  </property>
-                 </widget>
-                </item>
-                <item row="0" column="0">
-                 <widget class="QLabel" name="label_15">
-                  <property name="text">
-                   <string>Cosine score</string>
-                  </property>
-                 </widget>
-                </item>
-                <item row="0" column="5">
-                 <widget class="QLineEdit" name="outputCandidateAreaRatio">
-                  <property name="readOnly">
-                   <bool>true</bool>
-                  </property>
-                 </widget>
-                </item>
-                <item row="1" column="0">
-                 <widget class="QLabel" name="label_18">
-                  <property name="text">
-                   <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Parity plot R&lt;span style=&quot; vertical-align:super;&quot;&gt;2&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-                  </property>
-                 </widget>
-                </item>
-                <item row="1" column="1">
-                 <widget class="QLineEdit" name="outputCandidateRsq">
-                  <property name="readOnly">
-                   <bool>true</bool>
-                  </property>
-                 </widget>
-                </item>
                 <item row="1" column="2">
                  <widget class="QLabel" name="label_19">
                   <property name="text">
                    <string>Weighted score</string>
-                  </property>
-                 </widget>
-                </item>
-                <item row="1" column="3">
-                 <widget class="QLineEdit" name="outputCandidateWeightedScore">
-                  <property name="readOnly">
-                   <bool>true</bool>
-                  </property>
-                 </widget>
-                </item>
-                <item row="1" column="4">
-                 <widget class="QLabel" name="label_20">
-                  <property name="text">
-                   <string>Scaling factor</string>
-                  </property>
-                 </widget>
-                </item>
-                <item row="1" column="5">
-                 <widget class="QLineEdit" name="outputCandidateScalingFactor">
-                  <property name="readOnly">
-                   <bool>true</bool>
-                  </property>
-                 </widget>
-                </item>
-                <item row="3" column="4">
-                 <widget class="QLabel" name="label_23">
-                  <property name="text">
-                   <string>Average mass</string>
-                  </property>
-                 </widget>
-                </item>
-                <item row="3" column="5">
-                 <widget class="QLineEdit" name="outputCandidateAverageMass">
-                  <property name="readOnly">
-                   <bool>true</bool>
                   </property>
                  </widget>
                 </item>
@@ -1077,6 +1196,27 @@
                 </item>
                 <item row="4" column="1">
                  <widget class="QLineEdit" name="outputCandidateBackground"/>
+                </item>
+                <item row="3" column="2">
+                 <widget class="QLabel" name="label_22">
+                  <property name="text">
+                   <string>Shift</string>
+                  </property>
+                 </widget>
+                </item>
+                <item row="3" column="4">
+                 <widget class="QLabel" name="label_23">
+                  <property name="text">
+                   <string>Average mass</string>
+                  </property>
+                 </widget>
+                </item>
+                <item row="0" column="5">
+                 <widget class="QLineEdit" name="outputCandidateAreaRatio">
+                  <property name="readOnly">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
                 </item>
                </layout>
               </widget>

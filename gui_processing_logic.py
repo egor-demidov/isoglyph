@@ -189,7 +189,8 @@ def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0,
                               sg_frame_length: int = 41,
                               centroid_separation: float = 0.5,
                               peak_width: float = 1.0,
-                              spacing_difference: float = 1.5) -> tuple[Spectrum | None, Spectrum | None]:
+                              spacing_difference: float = 1.5,
+                              baseline_window: float = 3.0) -> tuple[Spectrum | None, Spectrum | None, Spectrum | None]:
 
     """Loads an experimental spectrum from a file
 
@@ -215,6 +216,7 @@ def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0,
     mz, signal = average_repeated_mz(mz, signal)
 
     profile_spectrum = None
+    smooth_spectrum = None
 
     # Centroid the spectrum if it is a profile spectrum
     if not spectrum_type_centroid:
@@ -222,13 +224,14 @@ def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0,
         profile_signal = signal.copy()
 
         if centroiding_algorithm_hires:
-            mz, signal = centroid_spectrum_hi_res(mz, signal, sn_ratio=sn_ratio, frame_length=sg_frame_length, poly_order=sg_poly_order, min_sep=centroid_separation)
+            mz, signal, mz_smooth, signal_smooth = centroid_spectrum_hi_res(mz, signal, sn_ratio=sn_ratio, frame_length=sg_frame_length, poly_order=sg_poly_order, min_sep=centroid_separation, baseline_window=baseline_window)
         else:
-            mz, signal = centroid_spectrum_iterative(mz, signal, sn_ratio=sn_ratio, frame_length=sg_frame_length, poly_order=sg_poly_order, peak_width=peak_width, spacing_difference=spacing_difference)
+            mz, signal, mz_smooth, signal_smooth = centroid_spectrum_iterative(mz, signal, sn_ratio=sn_ratio, frame_length=sg_frame_length, poly_order=sg_poly_order, peak_width=peak_width, spacing_difference=spacing_difference, baseline_window=baseline_window)
 
         if len(signal) > 0:
             profile_signal = profile_signal / np.max(profile_signal) * np.max(signal)
         profile_spectrum = Spectrum(profile_mz, profile_signal, metadata={'id': 'experimental', 'precursor_mz': 0.0})
+        smooth_spectrum = Spectrum(mz_smooth, signal_smooth, metadata={'id': 'experimental', 'precursor_mz': 0.0})
 
     # Create a matchms Spectrum
     experimental_spectrum = Spectrum(mz, signal,
@@ -237,7 +240,7 @@ def get_experimental_spectrum(path: Path, min_abs_intensity: float = 0.0,
     # Discard peaks below certain relative intensity and normalize
     experimental_spectrum = select_by_intensity(experimental_spectrum, intensity_from=min_abs_intensity, intensity_to=float('inf'))
 
-    return experimental_spectrum, profile_spectrum
+    return experimental_spectrum, profile_spectrum, smooth_spectrum
 
 
 def shift_spectrum(in_spectrum: Spectrum, shift: float) -> Spectrum:

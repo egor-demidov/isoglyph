@@ -1,0 +1,38 @@
+{
+    "checkSubtractBackground": 1,
+    "inputCandidates": 1,
+    "checkMassStdev": true,
+    "inputMassStdev": "0.01",
+    "inputMinIntensityExperimental": "0.0",
+    "inputMinIntensityTheoretical": "0.001",
+    "inputPath": "C:\\Users\\mail\\PycharmProjects\\jokinen\\mean_spectrum.tsv",
+    "inputPeakSeparation": "0.02",
+    "inputTolerance": "0.03",
+    "inputWindowWidth": "10",
+    "inputWindowMin": "100.0",
+    "inputWindowMax": "800.0",
+    "inputLinear": false,
+    "searchWindowWidget": 1,
+    "spectrumTypeWidget": 1,
+    "centroidingAlgorithmWidget": 0,
+    "inputFrameLength": 25,
+    "inputPolyOrder": 3,
+    "inputSnRatio": "0.002",
+    "inputCentroidSeparation": "0.05",
+    "inputCentroidPeakWidth": "0.001",
+    "inputCentroidSpacingDifference": "0.00001",
+    "mixtureModeWidget": 0,
+    "inputFormulaCompoundA": "HgClN2O2C",
+    "inputFormulaCompoundB": "HgCl3",
+    "inputFractionCompoundA": "0.500",
+    "inputFractionCompoundB": "",
+    "inputChargeCompoundA": 1,
+    "inputChargeCompoundB": 1,
+    "compoundLines": [
+        {
+            "formula": "BrHgClNO3",
+            "fraction": 1.0,
+            "charge": 1
+        }
+    ]
+}
