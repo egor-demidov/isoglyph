@@ -1157,6 +1157,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         match_order = np.argsort(ref_idx)
         ref_idx = ref_idx[match_order]
         exp_idx = exp_idx[match_order]
+        unmatched_ref_idx = np.array(sorted(set(range(len(shifted_theoretical_spectrum.mz))) - set(ref_idx)))
 
         if not self.find_mixture_mode:
             self.matched_compound_a_spectrum = Spectrum(
@@ -1236,7 +1237,9 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
                      experimental_gain * corrected_matched_experimental_spectrum,
                      colors='red', alpha=0.5, linewidth=3.0)
         if self.find_mixture_mode:
-            self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz, [0], shifted_theoretical_spectrum.intensities, colors='blue')
+            self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz[ref_idx], [0], shifted_theoretical_spectrum.intensities[ref_idx], colors='blue')
+            self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz[unmatched_ref_idx], [0],
+                                          shifted_theoretical_spectrum.intensities[unmatched_ref_idx], colors='purple')
         else:
             self.plot_canvas.ax_hi.vlines(self.shifted_compound_a_spectrum.mz, [0],
                                           self.shifted_compound_a_spectrum.intensities, colors='blue')
