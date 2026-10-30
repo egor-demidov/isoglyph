@@ -57,8 +57,15 @@ def get_theoretical_spectrum(formula: str, charge: float = 1.0, min_rel_intensit
         dm = theoretical_masses[i] - merged_masses[-1]
 
         if dm < min_peak_separation:
-            merged_masses[-1] = (merged_masses[-1] + theoretical_masses[i]) / 2.0
-            merged_probs[-1] += theoretical_probs[i]
+            p_old = merged_probs[-1]
+            p_new = theoretical_probs[i]
+
+            merged_masses[-1] = (
+                                        merged_masses[-1] * p_old
+                                        + theoretical_masses[i] * p_new
+                                ) / (p_old + p_new)
+
+            merged_probs[-1] = p_old + p_new
         else:
             merged_masses.append(theoretical_masses[i])
             merged_probs.append(theoretical_probs[i])
