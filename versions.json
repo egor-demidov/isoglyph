@@ -1,0 +1,23 @@
+[
+  {
+    "major": 1,
+    "minor": 12,
+    "release-notes": "/egor-demidov/isoglyph/refs/heads/main/release-notes/v1.12.md",
+    "release-date": "12-14-2026",
+    "download-link": "https://github.com/egor-demidov/isoglyph/releases/tag/v1.12"
+  },
+  {
+    "major": 1,
+    "minor": 11,
+    "release-notes": "/egor-demidov/isoglyph/refs/heads/main/release-notes/v1.11.md",
+    "release-date": "10-20-2026",
+    "download-link": "https://github.com/iso-glyph/isoglyph-releases/releases/tag/v1.11"
+  },
+  {
+    "major": 1,
+    "minor": 10,
+    "release-notes": "/egor-demidov/isoglyph/refs/heads/main/release-notes/v1.10.md",
+    "release-date": "08-07-2026",
+    "download-link": "https://github.com/iso-glyph/isoglyph-releases/releases/tag/v1.10"
+  }
+]

@@ -19,7 +19,7 @@
 
 !data_for_paper/
 !data_for_paper/**
-!ace_slides/
+!acs_slides/
 
 !logo/
 !logo/**
@@ -28,3 +28,8 @@
 !vendor/
 !vendor/matchms/
 !vendor/matchms/**
+
+!release-notes/
+!release-notes/*.md
+
+!versions.json
