@@ -37,7 +37,7 @@ from UpdateDialog import UpdateDialog
 
 import resources_rc
 
-PYI = False
+PYI = True
 if PYI:
     import pyi_splash
 
