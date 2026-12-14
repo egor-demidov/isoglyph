@@ -216,7 +216,6 @@ class SearchWorker(QObject):
                                self.search_window_max - theoretical_spectrum.mz[0] + self.tolerance,
                                self.tolerance)
         else:
-            # TODO: create an overlap parameter
             shifts = np.arange(-self.search_window_width / 2.0, self.search_window_width / 2.0 + self.tolerance / self.overlap_factor,
                                self.tolerance / self.overlap_factor)
         cosine_scores = np.zeros(shifts.shape)
@@ -870,6 +869,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         experimental_spectrum_path = Path(self.inputPath.text())
 
         try:
+            spectrum_type_centroid = self.spectrumTypeWidget.currentIndex() == 0
             sn_ratio = float(self.inputSnRatio.text())
             sg_frame_length = int(self.inputFrameLength.value()) if self.groupSGFilter.isChecked() else None
             sg_poly_order = int(self.inputPolyOrder.value()) if self.groupSGFilter.isChecked() else None
@@ -903,7 +903,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         try:
             experimental_spectrum, profile_spectrum, smooth_spectrum = get_experimental_spectrum(
                 experimental_spectrum_path, min_abs_intensity=0.0,
-                spectrum_type_centroid=False, centroiding_algorithm_hires=centroiding_hi_res, sn_ratio=sn_ratio,
+                spectrum_type_centroid=spectrum_type_centroid, centroiding_algorithm_hires=centroiding_hi_res, sn_ratio=sn_ratio,
                 sg_poly_order=sg_poly_order, sg_frame_length=sg_frame_length,
                 centroid_separation=centroid_separation, peak_width=centroid_peak_width, spacing_difference=centroid_spacing_difference, baseline_window=baseline_window)
         except FileNotFoundError:
