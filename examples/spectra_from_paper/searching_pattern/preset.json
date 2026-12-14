@@ -1,0 +1,42 @@
+{
+    "checkSubtractBackground": 0,
+    "checkSGGroup": 1,
+    "checkBaselineGroup": 1,
+    "inputCandidates": 5,
+    "checkMassStdev": false,
+    "inputMassStdev": "0.01",
+    "inputMinIntensityExperimental": "0.01",
+    "inputMinIntensityTheoretical": "0.01",
+    "inputPath": "C:\\Users\\mail\\PycharmProjects\\mass-spec-processing\\data_for_paper\\from_alex\\searching_pattern\\NTP_data.tsv",
+    "inputPeakSeparation": "0.015",
+    "inputTolerance": "0.12",
+    "inputOverlapFactor": "5.0",
+    "inputWindowWidth": "10",
+    "inputWindowMin": "380",
+    "inputWindowMax": "460",
+    "inputLinear": true,
+    "searchWindowWidget": 0,
+    "spectrumTypeWidget": 1,
+    "centroidingAlgorithmWidget": 1,
+    "inputFrameLength": 33,
+    "inputPolyOrder": 2,
+    "inputBaseline": "3.0",
+    "inputSnRatio": "0.2",
+    "inputCentroidSeparation": "0.1",
+    "inputCentroidPeakWidth": "0.3",
+    "inputCentroidSpacingDifference": "1.5",
+    "mixtureModeWidget": 0,
+    "inputFormulaCompoundA": "HgClN2O2C",
+    "inputFormulaCompoundB": "HgCl3",
+    "inputFractionCompoundA": "0.500",
+    "inputFractionCompoundB": "",
+    "inputChargeCompoundA": 1,
+    "inputChargeCompoundB": 1,
+    "compoundLines": [
+        {
+            "formula": "HgClI",
+            "fraction": 1.0,
+            "charge": 1
+        }
+    ]
+}

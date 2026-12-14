@@ -33,3 +33,7 @@
 !release-notes/*.md
 
 !versions.json
+
+!examples/
+!examples/**
+!examples.zip

@@ -1,0 +1,41 @@
+{
+    "checkSubtractBackground": 0,
+    "checkSGGroup": 1,
+    "checkBaselineGroup": 1,
+    "inputCandidates": 7,
+    "checkMassStdev": false,
+    "inputMassStdev": "0.01",
+    "inputMinIntensityExperimental": "0.0",
+    "inputMinIntensityTheoretical": "0.01",
+    "inputPath": "..\\Sarrah\\HgBr2-1.tsv",
+    "inputPeakSeparation": "0.1",
+    "inputTolerance": "0.5",
+    "inputWindowWidth": "10",
+    "inputWindowMin": "100.0",
+    "inputWindowMax": "800.0",
+    "inputLinear": true,
+    "searchWindowWidget": 1,
+    "spectrumTypeWidget": 0,
+    "centroidingAlgorithmWidget": 1,
+    "inputFrameLength": 5,
+    "inputPolyOrder": 3,
+    "inputBaseline": "3.0",
+    "inputSnRatio": "0.003",
+    "inputCentroidSeparation": "0.05",
+    "inputCentroidPeakWidth": "0.1",
+    "inputCentroidSpacingDifference": "1.1",
+    "mixtureModeWidget": 0,
+    "inputFormulaCompoundA": "HgClN2O2C",
+    "inputFormulaCompoundB": "HgCl3",
+    "inputFractionCompoundA": "0.500",
+    "inputFractionCompoundB": "",
+    "inputChargeCompoundA": 1,
+    "inputChargeCompoundB": 1,
+    "compoundLines": [
+        {
+            "formula": "HgBr2F",
+            "fraction": 1.0,
+            "charge": 1
+        }
+    ]
+}

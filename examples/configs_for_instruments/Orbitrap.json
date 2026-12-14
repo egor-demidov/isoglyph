@@ -1,0 +1,41 @@
+{
+    "checkSubtractBackground": 1,
+    "checkSGGroup": 0,
+    "checkBaselineGroup": 1,
+    "inputCandidates": 27,
+    "checkMassStdev": true,
+    "inputMassStdev": "0.01",
+    "inputMinIntensityExperimental": "0",
+    "inputMinIntensityTheoretical": "0.01",
+    "inputPath": "..\\Jokinen\\DataFile_2015.01.11-18h41m50s_AS.tsv",
+    "inputPeakSeparation": "0.02",
+    "inputTolerance": "0.05",
+    "inputWindowWidth": "5",
+    "inputWindowMin": "200",
+    "inputWindowMax": "1000",
+    "inputLinear": true,
+    "searchWindowWidget": 1,
+    "spectrumTypeWidget": 1,
+    "centroidingAlgorithmWidget": 1,
+    "inputFrameLength": 3,
+    "inputPolyOrder": 1,
+    "inputBaseline": "2",
+    "inputSnRatio": "0.002",
+    "inputCentroidSeparation": "0.05",
+    "inputCentroidPeakWidth": "0.06",
+    "inputCentroidSpacingDifference": "1.1",
+    "mixtureModeWidget": 0,
+    "inputFormulaCompoundA": "HgClN2O2C",
+    "inputFormulaCompoundB": "HgCl3",
+    "inputFractionCompoundA": "0.500",
+    "inputFractionCompoundB": "",
+    "inputChargeCompoundA": 1,
+    "inputChargeCompoundB": 1,
+    "compoundLines": [
+        {
+            "formula": "HgBrINO3",
+            "fraction": 1.0,
+            "charge": 1
+        }
+    ]
+}
