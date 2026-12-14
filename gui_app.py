@@ -1244,7 +1244,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz[ref_idx], [0], shifted_theoretical_spectrum.intensities[ref_idx], colors='blue')
             if len(unmatched_ref_idx) > 0:
                 self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz[unmatched_ref_idx], [0],
-                                              shifted_theoretical_spectrum.intensities[unmatched_ref_idx], colors='k', ls='--')
+                                              shifted_theoretical_spectrum.intensities[unmatched_ref_idx], colors='blue', ls='--')
         else:
             self.plot_canvas.ax_hi.vlines(self.shifted_compound_a_spectrum.mz, [0],
                                           self.shifted_compound_a_spectrum.intensities, colors='blue')
@@ -1281,6 +1281,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         if self.find_mixture_mode:
             legend_entries = ['Experimental', 'Theoretical']
+            if len(unmatched_ref_idx) > 0:
+                legend_entries.append('Unmatched theoretical')
         else:
             legend_entries = ['Experimental', 'Theoretical (compound #1)', 'Theoretical (compound #2)']
 
