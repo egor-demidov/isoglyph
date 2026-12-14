@@ -7,6 +7,7 @@ import numpy as np
 from dataclasses import dataclass
 from centroiding import centroid_spectrum_hi_res, centroid_spectrum_iterative
 from numpy.typing import ArrayLike, NDArray
+import pyopenms as oms
 
 
 @dataclass
@@ -16,118 +17,215 @@ class CompoundLine:
     charge: int | None
 
 
-def get_theoretical_spectrum(formula: str, charge: float = 1.0, min_rel_intensity: float = 0.0, min_peak_separation: float = 0.0, prob_to_cover: float = 0.9999) -> Spectrum | None:
-    """Calculates a theoretical mass spectrum from a chemical formula
+def _gaussian_broaden_and_pick(
+    masses: np.ndarray,
+    probabilities: np.ndarray,
+    fwhm: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Broaden all sticks together, then return peak positions and heights."""
+    sigma = fwhm / np.sqrt(8.0 * np.log(2.0))
+    dx = fwhm / 20.0
 
-    Parameters
-    ----------
-    formula : str
-        Chemical formula of the compound\
-    charge : float
-        Charge of the molecule, all masses get scaled by the factor of 1/charge
-    min_rel_intensity : float
-        Intensity relative to the highest peak peaks below which are discarded
-    min_peak_separation : float
-        Mass separation beyond which peaks are merged
-    prob_to_cover : float
-        Total cumulative area of the distribution
+    lo = masses[0] - 6.0 * sigma
+    hi = masses[-1] + 6.0 * sigma
+    n_grid = int(np.ceil((hi - lo) / dx)) + 1
 
-    Returns
-    -------
-    Spectrum or None
-        Generated spectrum or None if an empty spectrum was generated
+    if n_grid > 10_000_000:
+        raise ValueError(
+            f"Broadening requires {n_grid:,} grid points. "
+            "Increase min_peak_separation or restrict the mass range."
+        )
+
+    grid = lo + dx * np.arange(n_grid)
+    profile = np.zeros(n_grid, dtype=np.float64)
+    gaussian_norm = sigma * np.sqrt(2.0 * np.pi)
+
+    for mass, probability in zip(masses, probabilities):
+        left = np.searchsorted(grid, mass - 6.0 * sigma)
+        right = np.searchsorted(
+            grid, mass + 6.0 * sigma, side="right"
+        )
+
+        z = (grid[left:right] - mass) / sigma
+        profile[left:right] += (
+            probability / gaussian_norm
+        ) * np.exp(-0.5 * z**2)
+
+    raw = oms.MSSpectrum()
+    raw.set_peaks((grid, profile))
+    raw.setType(oms.SpectrumSettings.SpectrumType.PROFILE)
+
+    picker = oms.PeakPickerHiRes()
+    params = picker.getParameters()
+    params.setValue("signal_to_noise", 0.0)
+    picker.setParameters(params)
+
+    centroided = oms.MSSpectrum()
+    picker.pick(raw, centroided)
+
+    return centroided.get_peaks()
+
+
+def _build_theoretical_spectrum(
+    components,
+    spectrum_id: str,
+    min_rel_intensity: float,
+    min_peak_separation: float,
+    prob_to_cover: float,
+) -> Spectrum | None:
+    """Shared pipeline; components contains (formula, charge, fraction)."""
+    if not 0.0 <= min_rel_intensity <= 1.0:
+        raise ValueError("min_rel_intensity must lie in [0, 1].")
+    if (
+        not np.isfinite(min_peak_separation)
+        or min_peak_separation < 0
+    ):
+        raise ValueError(
+            "min_peak_separation must be finite and nonnegative."
+        )
+    if not 0.0 < prob_to_cover <= 1.0:
+        raise ValueError("prob_to_cover must lie in (0, 1].")
+
+    mass_parts = []
+    probability_parts = []
+
+    for formula, charge, fraction in components:
+        if fraction is None:
+            raise ValueError("Each component must have a fraction.")
+
+        fraction = float(fraction)
+        if not np.isfinite(fraction) or fraction < 0:
+            raise ValueError("Fractions must be finite and nonnegative.")
+        if fraction == 0:
+            continue
+
+        if charge is None:
+            raise ValueError("Each component must have a nonzero charge.")
+
+        charge = float(charge)
+        if not np.isfinite(charge) or charge == 0:
+            raise ValueError("Charges must be finite and nonzero.")
+
+        sp = IsoSpecPy.IsoTotalProb(
+            formula=formula,
+            prob_to_cover=prob_to_cover,
+        )
+        n = len(sp)
+        if n == 0:
+            continue
+
+        nbytes = n * np.dtype(np.float64).itemsize
+
+        # Copy before sp is replaced or destroyed.
+        masses = np.frombuffer(
+            IsoSpecPy.isoFFI.ffi.buffer(sp.masses, nbytes),
+            dtype=np.float64,
+        ).copy() / abs(charge)
+
+        probabilities = np.frombuffer(
+            IsoSpecPy.isoFFI.ffi.buffer(sp.probs, nbytes),
+            dtype=np.float64,
+        ).copy() * fraction
+
+        mass_parts.append(masses)
+        probability_parts.append(probabilities)
+
+    if not mass_parts:
+        return None
+
+    masses = np.concatenate(mass_parts)
+    intensities = np.concatenate(probability_parts)
+
+    # Sort and sum exactly coincident sticks, including across compounds.
+    masses, inverse = np.unique(masses, return_inverse=True)
+    intensities = np.bincount(inverse, weights=intensities)
+
+    keep = intensities > 0
+    masses, intensities = masses[keep], intensities[keep]
+
+    if masses.size == 0:
+        return None
+
+    if min_peak_separation > 0:
+        masses, intensities = _gaussian_broaden_and_pick(
+            masses,
+            intensities,
+            fwhm=min_peak_separation,
+        )
+
+    if intensities.size == 0 or intensities.max() <= 0:
+        return None
+
+    # Filter after combining and broadening, then normalize the base peak.
+    keep = (
+        (intensities > 0)
+        & (intensities >= min_rel_intensity * intensities.max())
+    )
+    masses, intensities = masses[keep], intensities[keep]
+
+    if intensities.size == 0:
+        return None
+
+    return Spectrum(
+        mz=np.asarray(masses, dtype=np.float64),
+        intensities=np.asarray(
+            intensities / intensities.max(),
+            dtype=np.float64,
+        ),
+        metadata={"id": spectrum_id, "precursor_mz": 0.0},
+    )
+
+
+def get_theoretical_spectrum(
+    formula: str,
+    charge: float = 1.0,
+    min_rel_intensity: float = 0.0,
+    min_peak_separation: float = 0.0,
+    prob_to_cover: float = 0.9999,
+) -> Spectrum | None:
+    """Generate one compound's spectrum.
+
+    min_peak_separation is Gaussian FWHM in m/z units.
+    Zero disables broadening. Nonzero broadening returns peak heights.
     """
-
-    # Generate the spectrum
-    sp = IsoSpecPy.IsoTotalProb(formula=formula, prob_to_cover=prob_to_cover)
-
-    # Convert to numpy arrays from cffi buffers
-    theoretical_masses = np.frombuffer(IsoSpecPy.isoFFI.ffi.buffer(sp.masses), dtype=np.float64) / charge
-    theoretical_probs = np.frombuffer(IsoSpecPy.isoFFI.ffi.buffer(sp.probs), dtype=np.float64)
-
-    # Sort the spectrum by mass
-    order = np.argsort(theoretical_masses)
-    theoretical_masses = theoretical_masses[order]
-    theoretical_probs = theoretical_probs[order]
-
-    merged_masses = [theoretical_masses[0]]
-    merged_probs = [theoretical_probs[0]]
-
-    for i in range(1, len(theoretical_masses)):
-        dm = theoretical_masses[i] - merged_masses[-1]
-
-        if dm < min_peak_separation:
-            p_old = merged_probs[-1]
-            p_new = theoretical_probs[i]
-
-            merged_masses[-1] = (
-                                        merged_masses[-1] * p_old
-                                        + theoretical_masses[i] * p_new
-                                ) / (p_old + p_new)
-
-            merged_probs[-1] = p_old + p_new
-        else:
-            merged_masses.append(theoretical_masses[i])
-            merged_probs.append(theoretical_probs[i])
-
-    # Create a matchms Spectrum
-    theoretical_spectrum = Spectrum(np.array(merged_masses), np.array(merged_probs), metadata={'id': formula, 'precursor_mz': 0.0})
-    theoretical_spectrum = select_by_relative_intensity(theoretical_spectrum, intensity_from=min_rel_intensity,
-                                                         intensity_to=1.0)
-    theoretical_spectrum = normalize_intensities(theoretical_spectrum)
-
-    return theoretical_spectrum
+    return _build_theoretical_spectrum(
+        components=[(formula, charge, 1.0)],
+        spectrum_id=formula,
+        min_rel_intensity=min_rel_intensity,
+        min_peak_separation=min_peak_separation,
+        prob_to_cover=prob_to_cover,
+    )
 
 
-def get_mixed_theoretical_spectrum(compounds: list[CompoundLine], min_rel_intensity: float = 0.0, min_peak_separation: float = 0.0, prob_to_cover: float = 0.9999) -> Spectrum | None:
+def get_mixed_theoretical_spectrum(
+    compounds: list[CompoundLine],
+    min_rel_intensity: float = 0.0,
+    min_peak_separation: float = 0.0,
+    prob_to_cover: float = 0.9999,
+) -> Spectrum | None:
+    """Generate a weighted mixture, broadening all compounds together.
 
-    masses = np.array([], dtype=np.float64)
-    probs = np.array([], dtype=np.float64)
-
-    for compound in compounds:
-        # Generate the spectrum
-        sp = IsoSpecPy.IsoTotalProb(formula=compound.formula, prob_to_cover=prob_to_cover)
-
-        # Convert to numpy arrays from cffi buffers
-        theoretical_masses = np.frombuffer(IsoSpecPy.isoFFI.ffi.buffer(sp.masses), dtype=np.float64) / compound.charge
-        theoretical_probs = np.frombuffer(IsoSpecPy.isoFFI.ffi.buffer(sp.probs), dtype=np.float64) * compound.fraction
-
-        masses = np.concatenate((masses, theoretical_masses))
-        probs = np.concatenate((probs, theoretical_probs))
-
-    # Sort the spectrum by mass
-    order = np.argsort(masses)
-    masses = masses[order]
-    probs = probs[order]
-
-    merged_masses = [masses[0]]
-    merged_probs = [probs[0]]
-
-    for i in range(1, len(masses)):
-        dm = masses[i] - merged_masses[-1]
-
-        if dm < min_peak_separation:
-            merged_masses[-1] = (merged_masses[-1] + masses[i]) / 2.0
-            merged_probs[-1] += probs[i]
-        else:
-            merged_masses.append(masses[i])
-            merged_probs.append(probs[i])
-
-    # Generate a formula string for the spectrum
+    min_peak_separation is Gaussian FWHM in m/z units.
+    Zero disables broadening. Nonzero broadening returns peak heights.
+    """
     if len(compounds) == 1:
         formula_string = compounds[0].formula
     else:
-        formula_string = ' + '.join([f'{compound.fraction}*{compound.formula}' for compound in compounds])
-        formula_string = f'[{formula_string}]'
+        formula_string = "[" + " + ".join(
+            f"{compound.fraction}*{compound.formula}"
+            for compound in compounds
+        ) + "]"
 
-    # Create a matchms Spectrum
-    theoretical_spectrum = Spectrum(np.array(merged_masses), np.array(merged_probs),
-                                    metadata={'id': formula_string, 'precursor_mz': 0.0})
-    theoretical_spectrum = select_by_relative_intensity(theoretical_spectrum, intensity_from=min_rel_intensity,
-                                                        intensity_to=1.0)
-    theoretical_spectrum = normalize_intensities(theoretical_spectrum)
-
-    return theoretical_spectrum
+    return _build_theoretical_spectrum(
+        components=(
+            (compound.formula, compound.charge, compound.fraction)
+            for compound in compounds
+        ),
+        spectrum_id=formula_string,
+        min_rel_intensity=min_rel_intensity,
+        min_peak_separation=min_peak_separation,
+        prob_to_cover=prob_to_cover,
+    )
 
 
 def average_repeated_mz(

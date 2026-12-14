@@ -150,6 +150,7 @@ class SearchWorker(QObject):
                  search_window_max: float,
                  search_window_width: float,
                  tolerance: float,
+                 overlap_factor: float,
                  n_candidates: int,
                  estimate_background: bool,
                  spectrum_type_centroid: bool,
@@ -172,6 +173,7 @@ class SearchWorker(QObject):
         self.search_window_max = search_window_max
         self.search_window_width = search_window_width
         self.tolerance = tolerance
+        self.overlap_factor = overlap_factor
         self.n_candidates = n_candidates
         self.estimate_background = estimate_background
 
@@ -214,8 +216,9 @@ class SearchWorker(QObject):
                                self.search_window_max - theoretical_spectrum.mz[0] + self.tolerance,
                                self.tolerance)
         else:
-            shifts = np.arange(-self.search_window_width / 2.0, self.search_window_width / 2.0 + self.tolerance,
-                               self.tolerance)
+            # TODO: create an overlap parameter
+            shifts = np.arange(-self.search_window_width / 2.0, self.search_window_width / 2.0 + self.tolerance / self.overlap_factor,
+                               self.tolerance / self.overlap_factor)
         cosine_scores = np.zeros(shifts.shape)
         match_counts = np.zeros(shifts.shape, dtype=np.int64)
         experimental_gains = np.zeros(shifts.shape)
@@ -574,6 +577,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             'inputPath'                      : (self.inputPath.text, self.inputPath.setText),
             'inputPeakSeparation'            : (self.inputPeakSeparation.text, self.inputPeakSeparation.setText),
             'inputTolerance'                 : (self.inputTolerance.text, self.inputTolerance.setText),
+            'inputOverlapFactor'             : (self.inputOverlapFactor.text, self.inputOverlapFactor.setText),
             'inputWindowWidth'               : (self.inputWindowWidth.text, self.inputWindowWidth.setText),
             'inputWindowMin'                 : (self.inputWindowMin.text, self.inputWindowMin.setText),
             'inputWindowMax'                 : (self.inputWindowMax.text, self.inputWindowMax.setText),
@@ -1238,8 +1242,9 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
                      colors='red', alpha=0.5, linewidth=3.0)
         if self.find_mixture_mode:
             self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz[ref_idx], [0], shifted_theoretical_spectrum.intensities[ref_idx], colors='blue')
-            self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz[unmatched_ref_idx], [0],
-                                          shifted_theoretical_spectrum.intensities[unmatched_ref_idx], colors='purple')
+            if len(unmatched_ref_idx) > 0:
+                self.plot_canvas.ax_hi.vlines(shifted_theoretical_spectrum.mz[unmatched_ref_idx], [0],
+                                              shifted_theoretical_spectrum.intensities[unmatched_ref_idx], colors='k', ls='--')
         else:
             self.plot_canvas.ax_hi.vlines(self.shifted_compound_a_spectrum.mz, [0],
                                           self.shifted_compound_a_spectrum.intensities, colors='blue')
@@ -1396,6 +1401,10 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
 
         try:
             self.tolerance = float(self.inputTolerance.text())
+            self.overlap_factor = float(self.inputOverlapFactor.text())
+            if self.overlap_factor < 1.0:
+                self.textOutput.append('  ERROR Tol. overlap factor must be greater than or equal to 1. Aborting...\n')
+
             self.min_rel_intensity_theoretical = float(self.inputMinIntensityTheoretical.text())
             self.min_abs_intensity_experimental = float(self.inputMinIntensityExperimental.text())
 
@@ -1514,6 +1523,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             search_window_max=self.search_window_max,
             search_window_width=self.search_window_width,
             tolerance=self.tolerance,
+            overlap_factor=self.overlap_factor,
             n_candidates=self.n_candidates,
             spectrum_type_centroid=self.spectrum_type_centroid,
             sn_ratio=self.sn_ratio,

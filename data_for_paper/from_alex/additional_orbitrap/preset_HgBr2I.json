@@ -1,0 +1,41 @@
+{
+    "checkSubtractBackground": 0,
+    "checkSGGroup": 0,
+    "checkBaselineGroup": 1,
+    "inputCandidates": 1,
+    "checkMassStdev": true,
+    "inputMassStdev": "0.0009",
+    "inputMinIntensityExperimental": "0.0",
+    "inputMinIntensityTheoretical": "0.003",
+    "inputPath": "C:\\Users\\mail\\PycharmProjects\\mass-spec-processing\\data_for_paper\\from_alex\\additional_orbitrap\\HgBr2&iodide_lab_standard.tsv",
+    "inputPeakSeparation": "0.006",
+    "inputTolerance": "0.01",
+    "inputWindowWidth": "2",
+    "inputWindowMin": "100.0",
+    "inputWindowMax": "800.0",
+    "inputLinear": true,
+    "searchWindowWidget": 1,
+    "spectrumTypeWidget": 1,
+    "centroidingAlgorithmWidget": 0,
+    "inputFrameLength": 5,
+    "inputPolyOrder": 2,
+    "inputBaseline": "3.0",
+    "inputSnRatio": "0.8",
+    "inputCentroidSeparation": "0.0",
+    "inputCentroidPeakWidth": "0.02",
+    "inputCentroidSpacingDifference": "1.5",
+    "mixtureModeWidget": 0,
+    "inputFormulaCompoundA": "HgClI2",
+    "inputFormulaCompoundB": "HgBr2I",
+    "inputFractionCompoundA": "0.174",
+    "inputFractionCompoundB": "",
+    "inputChargeCompoundA": 1,
+    "inputChargeCompoundB": 1,
+    "compoundLines": [
+        {
+            "formula": "HgBr2I",
+            "fraction": 1.0,
+            "charge": 1
+        }
+    ]
+}
